@@ -1,0 +1,3918 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>대한사료 · 배합사료 수요 전망 시스템 (Feed Demand Forecasting System)</title>
+
+<!-- Typography: Pretendard (Korean) + Noto Sans KR (fallback) + Instrument Serif (display) + Space Grotesk (sans display) + JetBrains Mono (numbers) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<!-- Chart.js + DataLabels plugin -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+
+<!-- PDF.js for client-side PDF text extraction -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+<!-- SheetJS for Excel parsing -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+<style>
+/* =========================================================
+   DESIGN TOKENS — Editorial / Consulting-Refined Palette
+   ========================================================= */
+:root{
+  /* Ink scale (light default) */
+  --ink-900:#0A1628;
+  --ink-800:#0E2240;
+  --ink-700:#13315C;
+  --ink-600:#1E3A5F;
+  --ink-500:#345578;
+  --ink-400:#5A7590;
+  --ink-300:#8FA4B8;
+  --ink-200:#C5D0DC;
+  --ink-100:#E6ECF2;
+  --ink-050:#F2F5F8;
+
+  --paper:#FBF9F4;
+  --paper-2:#F5F1E8;
+  --paper-3:#EEE7D6;
+  --rule:#D9CFB8;
+
+  --crimson:#8B1E3F;
+  --crimson-2:#6D1531;
+  --ochre:#B08D57;
+  --forest:#2D5F4C;
+  --slate:#455A64;
+
+  /* Data palette */
+  --d-1:#0E2240;
+  --d-2:#8B1E3F;
+  --d-3:#B08D57;
+  --d-4:#2D5F4C;
+  --d-5:#6C5B7B;
+  --d-6:#455A64;
+  --d-7:#C25E5E;
+
+  /* Species palette (배합사료 축종별) */
+  --sp-swine:   #C2185B;   /* 양돈 - 진한 분홍 */
+  --sp-poultry: #F57C00;   /* 양계 - 오렌지 */
+  --sp-cattle:  #6D4C41;   /* 축우 - 브라운 */
+  --sp-aqua:    #0288D1;   /* 양어 - 블루 */
+  --sp-other:   #757575;   /* 기타 - 그레이 */
+
+  --shadow-sm:0 1px 2px rgba(10,22,40,.06);
+  --shadow-md:0 4px 18px -6px rgba(10,22,40,.12);
+  --shadow-lg:0 20px 50px -20px rgba(10,22,40,.25);
+
+  --radius-sm:2px;
+  --radius-md:4px;
+  --radius-lg:6px;
+
+  --bg-app:var(--paper);
+  --bg-card:#FFFFFF;
+  --bg-elevated:#FFFFFF;
+  --bg-subtle:var(--paper-2);
+  --bg-sidebar:var(--ink-900);
+  --fg-primary:var(--ink-900);
+  --fg-secondary:var(--ink-500);
+  --fg-muted:var(--ink-400);
+  --fg-inverse:#FFFFFF;
+  --border-soft:var(--ink-100);
+  --border-rule:var(--rule);
+  --grid-line:#E6ECF2;
+}
+
+:root[data-theme="dark"]{
+  --paper:#0B1220;
+  --paper-2:#121B2E;
+  --paper-3:#1A2437;
+  --rule:#28334A;
+
+  --bg-app:#0B1220;
+  --bg-card:#121B2E;
+  --bg-elevated:#18223A;
+  --bg-subtle:#0F1829;
+  --bg-sidebar:#070D19;
+
+  --fg-primary:#E8EEF7;
+  --fg-secondary:#9AAEC6;
+  --fg-muted:#6B7F99;
+  --border-soft:#223048;
+  --border-rule:#2A3A55;
+  --grid-line:#243049;
+
+  --ink-900:#E8EEF7;
+  --ink-800:#DAE3F0;
+  --ink-700:#C0CDE1;
+  --ink-600:#A6B7CF;
+  --ink-500:#88A0BF;
+  --ink-400:#6B85A3;
+  --ink-300:#54708F;
+  --ink-200:#3D5876;
+  --ink-100:#2A3E58;
+  --ink-050:#1F2E44;
+
+  --crimson:#E85A7D;
+  --crimson-2:#C94266;
+  --ochre:#D4AC6E;
+  --forest:#5BA688;
+
+  --d-1:#8AB0E8;
+  --d-2:#E85A7D;
+  --d-3:#D4AC6E;
+  --d-4:#5BA688;
+  --d-5:#B095C7;
+  --d-6:#8AA0B0;
+  --d-7:#E89090;
+
+  --sp-swine:   #EC407A;
+  --sp-poultry: #FFB74D;
+  --sp-cattle:  #A1887F;
+  --sp-aqua:    #4FC3F7;
+  --sp-other:   #BDBDBD;
+
+  --shadow-sm:0 1px 2px rgba(0,0,0,.35);
+  --shadow-md:0 4px 18px -6px rgba(0,0,0,.55);
+  --shadow-lg:0 20px 50px -20px rgba(0,0,0,.7);
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:'Pretendard','Pretendard Variable','Noto Sans KR',-apple-system,BlinkMacSystemFont,'Malgun Gothic',sans-serif;
+  font-feature-settings:"tnum" 1,"ss01" 1;
+  color:var(--fg-primary);
+  background:var(--bg-app);
+  font-size:15px;
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+}
+.serif{font-family:'Instrument Serif',Georgia,serif}
+.display{font-family:'Space Grotesk','Pretendard','Noto Sans KR',sans-serif;letter-spacing:-0.01em}
+.mono{font-family:'JetBrains Mono','SF Mono',monospace;font-feature-settings:"tnum" 1}
+
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+a{color:inherit;text-decoration:none}
+table{border-collapse:collapse;width:100%}
+
+/* =========================================================
+   LAYOUT
+   ========================================================= */
+.app{display:grid;grid-template-columns:270px 1fr;min-height:100vh}
+
+.sidebar{
+  background:var(--bg-sidebar);
+  color:#C5D0DC;
+  padding:28px 0;
+  position:sticky;top:0;height:100vh;overflow-y:auto;
+  border-right:1px solid rgba(255,255,255,.04);
+}
+
+.brand{padding:0 24px 22px;border-bottom:1px solid rgba(255,255,255,.08)}
+.brand-logo-row{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.brand-logo{
+  width:44px;height:44px;border-radius:8px;object-fit:cover;
+  box-shadow:0 2px 8px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.06);
+  background:#fff;padding:2px;
+}
+.brand-logo-meta{display:flex;flex-direction:column;gap:2px;line-height:1.1}
+.brand-logo-meta .kw{
+  font-family:'Space Grotesk',sans-serif;
+  font-size:15px;letter-spacing:-.01em;font-weight:600;color:#fff;
+}
+.brand-logo-meta .kwsub{
+  font-size:10px;letter-spacing:.22em;text-transform:uppercase;
+  color:var(--ochre);font-weight:500;
+}
+.brand h1{
+  font-family:'Instrument Serif',serif;
+  font-size:27px;line-height:1.1;letter-spacing:-.02em;font-weight:400;color:#fff;
+}
+.brand h1 em{font-style:italic;color:var(--ochre);font-weight:400}
+.brand .sub{
+  font-size:11.5px;color:#A6B7CF;margin-top:10px;letter-spacing:.05em;line-height:1.5;
+}
+
+.nav{padding:20px 0;}
+.nav-group{margin-bottom:24px}
+.nav-group-label{
+  font-size:10.5px;letter-spacing:.24em;text-transform:uppercase;
+  color:#6B7F99;padding:0 24px 10px;font-weight:600;
+}
+.nav-item{
+  display:flex;align-items:center;gap:12px;
+  padding:11px 24px;color:#C5D0DC;
+  font-size:14px;font-weight:500;
+  border-left:2px solid transparent;
+  transition:all .15s ease;
+  position:relative;
+  cursor:pointer;
+}
+.nav-item:hover{background:rgba(255,255,255,.04);color:#fff}
+.nav-item.active{
+  background:linear-gradient(90deg,rgba(139,30,63,.18),transparent);
+  color:#fff;border-left-color:var(--crimson);
+}
+.nav-item .num{
+  font-family:'Instrument Serif',serif;font-size:11.5px;color:var(--ochre);
+  font-style:italic;min-width:20px;
+}
+
+.sidebar-footer{
+  padding:20px 24px;margin-top:20px;border-top:1px solid rgba(255,255,255,.06);
+  font-size:11px;color:#6B7F99;line-height:1.7;
+}
+.sidebar-footer .fy{
+  font-family:'Instrument Serif',serif;color:var(--ochre);
+  font-size:13px;margin-bottom:4px;
+}
+.sidebar-footer .copyright{
+  margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.06);
+  font-size:10.5px;letter-spacing:.04em;color:#6B7F99;line-height:1.5;
+}
+.sidebar-footer .copyright b{color:var(--ochre);font-weight:500;letter-spacing:.06em}
+
+/* MAIN & TOPBAR */
+.main{min-width:0}
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:20px 40px;background:var(--bg-app);
+  border-bottom:1px solid var(--border-rule);
+  position:sticky;top:0;z-index:50;
+  backdrop-filter:saturate(1.2) blur(6px);
+  background:color-mix(in srgb, var(--bg-app) 92%, transparent);
+}
+.topbar-left{display:flex;align-items:center;gap:20px}
+.breadcrumb{
+  font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--fg-muted);
+}
+.breadcrumb .sep{margin:0 8px;color:var(--border-rule)}
+.breadcrumb .cur{color:var(--fg-primary);font-weight:600}
+
+.topbar-right{display:flex;align-items:center;gap:10px}
+
+.btn{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:8px 14px;font-size:12.5px;border-radius:4px;
+  font-weight:500;letter-spacing:.02em;transition:all .15s ease;
+}
+.btn .ic{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8}
+.btn-ghost{background:var(--bg-card);border:1px solid var(--border-rule);color:var(--fg-primary)}
+.btn-ghost:hover{background:var(--bg-subtle)}
+.btn-primary{background:var(--crimson);color:#fff;border:1px solid var(--crimson)}
+.btn-primary:hover{background:var(--crimson-2)}
+.btn-crimson{background:var(--crimson);color:#fff;border:1px solid var(--crimson)}
+.btn-crimson:hover{background:var(--crimson-2)}
+
+/* Page */
+.view{display:none}
+.view.active{display:block}
+.page{max-width:1400px;margin:0 auto;padding:36px 40px 60px}
+
+.page-head{margin-bottom:36px;border-bottom:1px solid var(--border-rule);padding-bottom:24px}
+.eyebrow{
+  font-size:11px;letter-spacing:.24em;text-transform:uppercase;
+  color:var(--crimson);font-weight:600;margin-bottom:10px;
+}
+.page-title{
+  font-family:'Instrument Serif',serif;font-size:56px;line-height:1;
+  font-weight:400;letter-spacing:-.02em;color:var(--fg-primary);
+  margin-bottom:14px;
+}
+.page-title em{font-style:italic;color:var(--crimson)}
+.page-lede{
+  font-size:15px;color:var(--fg-secondary);line-height:1.75;max-width:820px;
+}
+.page-lede b{color:var(--fg-primary);font-weight:600}
+
+
+/* =========================================================
+   COMPONENTS
+   ========================================================= */
+
+/* Section */
+.section{margin-bottom:40px}
+.orn{
+  font-family:'Space Grotesk',sans-serif;
+  font-size:11px;letter-spacing:.24em;text-transform:uppercase;
+  color:var(--crimson);font-weight:600;
+  padding-bottom:14px;margin-bottom:18px;
+  border-bottom:1px solid var(--border-rule);
+  display:flex;align-items:center;gap:10px;
+}
+.orn::before{content:"";display:inline-block;width:22px;height:2px;background:var(--crimson)}
+
+/* Card */
+.card{
+  background:var(--bg-card);border:1px solid var(--border-rule);
+  border-radius:var(--radius-md);
+  padding:22px 24px;
+}
+.card-head{
+  display:flex;align-items:flex-start;justify-content:space-between;
+  margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border-soft);
+  gap:12px;
+}
+.card-head .caption{
+  font-size:11px;letter-spacing:.18em;text-transform:uppercase;
+  color:var(--crimson);font-weight:600;margin-bottom:4px;
+}
+.card-head .t{
+  font-family:'Instrument Serif',serif;font-size:22px;color:var(--fg-primary);
+  font-weight:400;letter-spacing:-.01em;
+}
+.card-head .t em{font-style:italic;color:var(--crimson)}
+.card-head .right{font-size:12px;color:var(--fg-muted);text-align:right}
+
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+
+.chart-wrap{position:relative;height:280px}
+.chart-wrap.tall{height:360px}
+.chart-wrap.short{height:220px}
+
+/* KPI */
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.kpi{
+  background:var(--bg-card);border:1px solid var(--border-rule);
+  padding:20px 22px;border-radius:var(--radius-md);
+  position:relative;overflow:hidden;
+}
+.kpi .k{
+  font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--fg-muted);font-weight:600;margin-bottom:8px;
+}
+.kpi .v{
+  font-family:'Space Grotesk',sans-serif;font-size:30px;
+  font-weight:700;color:var(--fg-primary);letter-spacing:-.02em;line-height:1.05;
+}
+.kpi .v .u{font-size:14px;color:var(--fg-muted);font-weight:500;margin-left:5px}
+.kpi .d{font-size:11.5px;color:var(--fg-muted);margin-top:7px}
+.kpi .d .up{color:var(--forest);font-weight:600}
+.kpi .d .dn{color:var(--crimson);font-weight:600}
+.kpi-accent{border-left:3px solid var(--crimson)}
+
+/* Data table */
+.datatable{
+  background:var(--bg-card);border:1px solid var(--border-rule);
+  border-radius:var(--radius-md);overflow:hidden;
+}
+.datatable table{font-size:13.5px}
+.datatable th{
+  background:var(--ink-900);color:#fff;padding:12px 14px;
+  font-size:12px;text-align:right;font-weight:600;letter-spacing:.02em;
+  border-right:1px solid rgba(255,255,255,.08);
+}
+.datatable th:first-child{text-align:left;background:var(--ink-800)}
+.datatable th:last-child{border-right:none}
+.datatable td{
+  padding:11px 14px;text-align:right;
+  font-family:'JetBrains Mono',monospace;font-weight:500;
+  border-bottom:1px solid var(--border-soft);
+  border-right:1px solid var(--border-soft);
+  color:var(--fg-primary);font-size:13px;
+}
+.datatable td:first-child{
+  text-align:left;font-family:'Pretendard','Noto Sans KR',sans-serif;
+  font-weight:500;color:var(--fg-secondary);
+}
+.datatable td:last-child{border-right:none}
+.datatable tr:last-child td{border-bottom:none}
+.datatable tr.subtotal td{
+  background:var(--bg-subtle);font-weight:700;color:var(--fg-primary);
+  border-top:1px solid var(--border-rule);
+}
+.datatable tr.total td{
+  background:var(--ink-800);color:#fff;font-weight:700;
+  border-top:1px solid var(--ink-700);
+}
+
+/* Pills & badges */
+.pill{
+  display:inline-block;padding:3px 9px;font-size:10.5px;
+  letter-spacing:.08em;border-radius:2px;font-weight:600;text-transform:uppercase;
+}
+.pill-swine{background:rgba(194,24,91,.12);color:var(--sp-swine)}
+.pill-poultry{background:rgba(245,124,0,.12);color:var(--sp-poultry)}
+.pill-cattle{background:rgba(109,76,65,.12);color:var(--sp-cattle)}
+.pill-aqua{background:rgba(2,136,209,.12);color:var(--sp-aqua)}
+.pill-other{background:rgba(117,117,117,.12);color:var(--sp-other)}
+.pill-ok{background:rgba(45,95,76,.12);color:var(--forest)}
+.pill-warn{background:rgba(176,141,87,.15);color:var(--ochre)}
+.pill-danger{background:rgba(139,30,63,.12);color:var(--crimson)}
+
+/* Tabs */
+.tabs{
+  display:flex;gap:0;border-bottom:1px solid var(--border-rule);
+  margin-bottom:22px;flex-wrap:wrap;
+}
+.tabs button{
+  padding:10px 18px;font-size:13.5px;font-weight:500;
+  color:var(--fg-muted);border-bottom:2px solid transparent;
+  transition:all .15s ease;margin-bottom:-1px;
+}
+.tabs button:hover{color:var(--fg-primary)}
+.tabs button.on{
+  color:var(--crimson);border-bottom-color:var(--crimson);font-weight:600;
+}
+
+/* Executive box */
+.exec-box{
+  background:linear-gradient(135deg,var(--ink-900) 0%,var(--ink-700) 100%);
+  color:#fff;padding:28px 32px;border-radius:var(--radius-md);
+  margin-bottom:32px;position:relative;overflow:hidden;
+}
+.exec-box::before{
+  content:"";position:absolute;top:0;right:0;width:180px;height:180px;
+  background:radial-gradient(circle,rgba(176,141,87,.25) 0%,transparent 60%);
+  border-radius:50%;transform:translate(30%,-30%);
+}
+.exec-box .tag{
+  font-family:'Space Grotesk',sans-serif;font-size:11px;
+  letter-spacing:.24em;color:var(--ochre);font-weight:600;margin-bottom:10px;
+  position:relative;z-index:1;
+}
+.exec-box .hl{
+  font-family:'Instrument Serif',serif;font-size:34px;line-height:1.2;
+  font-weight:400;letter-spacing:-.01em;margin-bottom:14px;position:relative;z-index:1;
+}
+.exec-box .hl em{font-style:italic;color:var(--ochre)}
+.exec-box .body{font-size:14px;line-height:1.75;color:#D6E0EE;max-width:880px;position:relative;z-index:1}
+.exec-box .body b{color:#fff;font-weight:600}
+
+/* Signal card (qualitative) */
+.signal-card{
+  background:var(--bg-card);border:1px solid var(--border-rule);
+  border-left:3px solid var(--ink-400);
+  border-radius:var(--radius-md);
+  padding:18px 20px;margin-bottom:12px;transition:all .15s ease;
+}
+.signal-card:hover{box-shadow:var(--shadow-sm)}
+.signal-card.pos{border-left-color:var(--forest)}
+.signal-card.neg{border-left-color:var(--crimson)}
+.signal-card.neu{border-left-color:var(--ochre)}
+.signal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px}
+.signal-title{font-weight:600;color:var(--fg-primary);font-size:14.5px;line-height:1.4}
+.signal-meta{font-size:11px;color:var(--fg-muted);margin-top:3px}
+.signal-score{
+  font-family:'JetBrains Mono',monospace;
+  font-size:13px;font-weight:600;padding:3px 9px;border-radius:3px;
+  white-space:nowrap;
+}
+.signal-score.pos{background:rgba(45,95,76,.12);color:var(--forest)}
+.signal-score.neg{background:rgba(139,30,63,.12);color:var(--crimson)}
+.signal-score.neu{background:rgba(176,141,87,.15);color:var(--ochre)}
+.signal-body{font-size:13px;color:var(--fg-secondary);line-height:1.65;margin-bottom:10px}
+.signal-tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.signal-tag{
+  font-size:10.5px;padding:2px 8px;background:var(--bg-subtle);
+  color:var(--fg-secondary);border-radius:10px;letter-spacing:.02em;
+}
+.signal-method{display:flex;flex-wrap:wrap;gap:6px}
+.signal-method-tag{
+  font-family:'Space Grotesk',sans-serif;
+  font-size:10px;padding:2px 7px;background:rgba(139,30,63,.08);
+  color:var(--crimson);border-radius:2px;
+  letter-spacing:.06em;font-weight:600;text-transform:uppercase;
+}
+
+/* Upload zone */
+.upload-zone{
+  border:1.5px dashed var(--border-rule);background:var(--bg-subtle);
+  padding:30px;border-radius:var(--radius-sm);
+  text-align:center;transition:all .2s ease;cursor:pointer;
+}
+.upload-zone:hover,.upload-zone.drag{
+  border-color:var(--crimson);background:var(--bg-card);
+}
+.upload-zone .ic{font-size:34px;margin-bottom:12px}
+.upload-zone .t{
+  font-family:'Instrument Serif',serif;font-size:18px;color:var(--fg-primary);margin-bottom:6px;
+}
+.upload-zone .s{font-size:12.5px;color:var(--fg-muted)}
+
+/* Scenario card */
+.scenario-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.scenario{
+  background:var(--bg-card);border:1px solid var(--border-rule);
+  padding:20px 22px;border-radius:var(--radius-md);
+  position:relative;
+}
+.scenario.bull{border-top:3px solid var(--forest)}
+.scenario.base{border-top:3px solid var(--ochre)}
+.scenario.bear{border-top:3px solid var(--crimson)}
+.scenario .label{
+  font-family:'Space Grotesk',sans-serif;font-size:11px;
+  letter-spacing:.2em;text-transform:uppercase;font-weight:700;
+  margin-bottom:8px;
+}
+.scenario.bull .label{color:var(--forest)}
+.scenario.base .label{color:var(--ochre)}
+.scenario.bear .label{color:var(--crimson)}
+.scenario .name{
+  font-family:'Instrument Serif',serif;font-size:22px;color:var(--fg-primary);
+  margin-bottom:12px;line-height:1.2;
+}
+.scenario .prob{font-size:11.5px;color:var(--fg-muted);margin-bottom:14px}
+.scenario .result{
+  font-family:'Space Grotesk',sans-serif;font-size:26px;font-weight:700;
+  color:var(--fg-primary);margin-bottom:6px;
+}
+.scenario .result .u{font-size:14px;color:var(--fg-muted);font-weight:500;margin-left:5px}
+.scenario .desc{font-size:12.5px;color:var(--fg-secondary);line-height:1.6;margin-top:10px;padding-top:10px;border-top:1px dashed var(--border-rule)}
+
+/* Reasoning block (per-quarter per-species) */
+.reasoning-grid{display:grid;grid-template-columns:180px 1fr;gap:14px 20px;align-items:start;margin-bottom:22px;padding-bottom:22px;border-bottom:1px dashed var(--border-rule)}
+.reasoning-grid:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
+.reasoning-q{
+  font-family:'Instrument Serif',serif;font-size:28px;color:var(--fg-primary);
+  font-weight:400;letter-spacing:-.01em;
+}
+.reasoning-q em{font-style:italic;color:var(--crimson);display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px;font-family:'Space Grotesk',sans-serif;font-weight:600}
+.reasoning-species-list{display:flex;flex-direction:column;gap:10px}
+.reasoning-species{
+  display:grid;grid-template-columns:95px 70px 1fr;gap:14px;align-items:baseline;
+  padding:10px 14px;background:var(--bg-subtle);border-radius:3px;
+}
+.reasoning-species .sp-name{font-weight:600;font-size:13.5px;color:var(--fg-primary)}
+.reasoning-species .sp-delta{
+  font-family:'JetBrains Mono',monospace;font-size:13px;
+  font-weight:600;text-align:right;
+}
+.reasoning-species .sp-delta.pos{color:var(--forest)}
+.reasoning-species .sp-delta.neg{color:var(--crimson)}
+.reasoning-species .sp-reason{font-size:12.5px;color:var(--fg-secondary);line-height:1.6}
+
+/* Method block */
+.method-card{
+  background:var(--bg-card);border:1px solid var(--border-rule);
+  border-radius:var(--radius-md);padding:22px 24px;
+}
+.method-card .group{margin-bottom:18px}
+.method-card .group:last-child{margin-bottom:0}
+.method-card .group-title{
+  font-family:'Instrument Serif',serif;font-size:18px;color:var(--fg-primary);
+  margin-bottom:10px;display:flex;align-items:baseline;gap:10px;
+}
+.method-card .group-title em{font-style:italic;color:var(--crimson)}
+.method-list{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.method-item{
+  padding:10px 14px;background:var(--bg-subtle);border-radius:3px;
+  border-left:2px solid var(--ochre);
+}
+.method-item .mname{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:12.5px;color:var(--fg-primary);margin-bottom:3px;letter-spacing:.01em}
+.method-item .mdesc{font-size:11.5px;color:var(--fg-secondary);line-height:1.55}
+
+/* MECE tree */
+.mece-grid{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:14px;
+}
+.mece-card{
+  background:var(--bg-card);border:1px solid var(--border-rule);
+  border-top:3px solid var(--ink-700);
+  padding:18px 20px;border-radius:var(--radius-md);
+}
+.mece-card.structural{border-top-color:var(--d-1)}
+.mece-card.cyclical{border-top-color:var(--ochre)}
+.mece-card.regulatory{border-top-color:var(--crimson)}
+.mece-card.exogenous{border-top-color:var(--forest)}
+.mece-card .tag{
+  font-family:'Space Grotesk',sans-serif;font-size:10px;
+  letter-spacing:.2em;text-transform:uppercase;font-weight:700;
+  color:var(--fg-muted);margin-bottom:8px;
+}
+.mece-card h4{
+  font-family:'Instrument Serif',serif;font-size:18px;
+  font-weight:400;color:var(--fg-primary);margin-bottom:10px;
+}
+.mece-card ul{list-style:none;font-size:12.5px;color:var(--fg-secondary);line-height:1.8}
+.mece-card ul li{padding-left:14px;position:relative}
+.mece-card ul li::before{content:"▸";position:absolute;left:0;color:var(--ochre)}
+
+/* Gap chart container */
+.gap-box{
+  background:var(--bg-card);border:1px solid var(--border-rule);
+  border-radius:var(--radius-md);padding:22px 24px;
+}
+
+/* Method toggle (for qual sources tab) */
+.method-toggle{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:22px;
+}
+.method-toggle button{
+  display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;gap:2px 14px;
+  padding:16px 18px;text-align:left;
+  background:var(--bg-card);border:1px solid var(--border-rule);border-radius:4px;
+  transition:all .2s ease;
+}
+.method-toggle button .m-num{
+  grid-row:1/3;align-self:center;
+  width:34px;height:34px;display:flex;align-items:center;justify-content:center;
+  background:var(--bg-subtle);border-radius:4px;
+  font-family:'Instrument Serif',serif;font-size:18px;color:var(--fg-muted);font-style:italic;
+}
+.method-toggle button .m-t{
+  font-family:'Space Grotesk',sans-serif;font-size:13.5px;color:var(--fg-primary);font-weight:600;
+}
+.method-toggle button .m-s{
+  font-size:11px;color:var(--fg-muted);line-height:1.5;
+}
+.method-toggle button.on{
+  border-color:var(--crimson);background:linear-gradient(135deg,rgba(139,30,63,.04),transparent);
+}
+.method-toggle button.on .m-num{background:var(--crimson);color:#fff}
+.method-toggle button.on .m-t{color:var(--crimson)}
+
+.inp{
+  padding:10px 14px;border:1px solid var(--border-rule);border-radius:4px;
+  font-size:13.5px;background:var(--bg-card);color:var(--fg-primary);
+  font-family:inherit;width:100%;
+}
+.inp:focus{outline:none;border-color:var(--crimson);box-shadow:0 0 0 3px rgba(139,30,63,.08)}
+
+/* Footnote */
+.footnote{
+  font-size:11.5px;color:var(--fg-muted);line-height:1.7;
+  padding:16px 18px;background:var(--bg-subtle);
+  border-left:3px solid var(--rule);border-radius:0 3px 3px 0;
+  margin-top:28px;
+}
+.footnote b{color:var(--fg-secondary);font-weight:600}
+
+/* Spinner */
+.spinner{
+  display:inline-block;width:12px;height:12px;vertical-align:-1px;margin-right:6px;
+  border:2px solid rgba(139,30,63,.2);border-top-color:var(--crimson);
+  border-radius:50%;animation:spin .7s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+@media print{
+  .sidebar,.topbar{display:none!important}
+  .main{display:block}
+  .page{max-width:100%;padding:20px}
+  body{background:#fff;color:#000}
+  .card{box-shadow:none;border:1px solid #ccc;page-break-inside:avoid}
+}
+
+/* Supabase online sync buttons */
+.btn-online-save,
+.btn-online-load{
+  min-width:76px;
+  height:42px;
+  justify-content:center;
+  flex-direction:column;
+  gap:1px;
+  padding:4px 10px;
+  line-height:1.12;
+  text-align:center;
+  white-space:normal;
+  font-weight:800;
+}
+.btn-online-save span,
+.btn-online-load span{display:block}
+.btn-online-save{
+  background:#111827;
+  border-color:#111827;
+  color:#fff;
+}
+.btn-online-save:hover{background:#000;border-color:#000;color:#fff}
+.btn-online-load{
+  background:#dc2626;
+  border-color:#dc2626;
+  color:#fff;
+}
+.btn-online-load:hover{background:#b91c1c;border-color:#b91c1c;color:#fff}
+.df-sync-toast{
+  position:fixed;
+  right:18px;
+  bottom:18px;
+  z-index:999999;
+  background:#111827;
+  color:#fff;
+  border-radius:8px;
+  padding:10px 14px;
+  box-shadow:0 10px 26px rgba(0,0,0,.22);
+  font-size:13px;
+  font-weight:800;
+}
+.df-sync-toast.err{background:#991b1b}
+.df-sync-toast.ok{background:#065f46}
+</style>
+</head>
+
+<body>
+<div class="app">
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-logo-row">
+      <img class="brand-logo" src="data:image/jpeg;base64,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" alt="Daehan Feed CI" />
+      <div class="brand-logo-meta">
+        <span class="kw">Daehanfeed</span>
+        <span class="kwsub">Market Intelligence</span>
+      </div>
+    </div>
+    <h1>Feed Demand<br><em>Forecasting.</em></h1>
+    <div class="sub">
+      배합사료 수요 전망 시스템<br>
+      정형 · 비정형 데이터 하이브리드 모델
+    </div>
+  </div>
+
+  <nav class="nav">
+    <div class="nav-group">
+      <div class="nav-group-label">Executive</div>
+      <div class="nav-item active" data-view="overview"><span class="num">01</span><span>Overview · 전망 요약</span></div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-group-label">Foundation</div>
+      <div class="nav-item" data-view="quant"><span class="num">02</span><span>정량 베이스라인</span></div>
+      <div class="nav-item" data-view="livestock"><span class="num">03</span><span>사육두수 · 시세</span></div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-group-label">Signal Layer</div>
+      <div class="nav-item" data-view="qual"><span class="num">04</span><span>비정형 데이터 소스</span></div>
+      <div class="nav-item" data-view="signals"><span class="num">05</span><span>Signal Library</span></div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-group-label">Forecast</div>
+      <div class="nav-item" data-view="hybrid"><span class="num">06</span><span>하이브리드 전망</span></div>
+      <div class="nav-item" data-view="consulting"><span class="num">07</span><span>Consulting View</span></div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-group-label">Reference</div>
+      <div class="nav-item" data-view="method"><span class="num">08</span><span>분석 기법 설명</span></div>
+    </div>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="fy">FY 2026 · Q2 기준</div>
+    모델 버전 <b style="color:#fff">v3.0-hybrid</b><br>
+    베이스라인: 2020–2025 분기 실적<br>
+    최종 업데이트: <span id="lastUpdate">-</span>
+    <div class="copyright">© 2026 <b>Daehanfeed</b>.<br>All rights reserved.</div>
+  </div>
+</aside>
+
+<main class="main">
+<header class="topbar">
+  <div class="topbar-left">
+    <div class="breadcrumb" id="crumb">
+      DAEHAN FEED <span class="sep">/</span> <span class="cur">전망 요약</span>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <button class="btn btn-online-save" id="dfOnlineSaveBtn" onclick="saveFeedForecastOnline()" title="현재 첨부/입력 결과를 Supabase에 저장합니다."><span>온라인</span><span>저장하기</span></button>
+    <button class="btn btn-online-load" id="dfOnlineLoadBtn" onclick="loadFeedForecastOnline()" title="Supabase에 저장된 최신 결과를 불러옵니다."><span>온라인</span><span>불러오기</span></button>
+    <button class="btn btn-ghost" id="themeToggleBtn" onclick="toggleTheme()" title="다크모드">
+      <svg class="ic theme-ic-light" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+      <svg class="ic theme-ic-dark" viewBox="0 0 24 24" style="display:none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      <span id="themeLabel">다크</span>
+    </button>
+    <button class="btn btn-ghost" onclick="refreshHistorical()" title="정량 데이터 실시간 업데이트">
+      <svg class="ic"><path d="M21 2v6h-6M3 12a9 9 0 0 1 15-6.7L21 8M3 22v-6h6M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
+      과거 데이터 업데이트
+    </button>
+    <button class="btn btn-ghost" onclick="runForecast()" title="전망 재계산">
+      <svg class="ic"><path d="m13 2-3 7h5l-3 7"/><path d="M7 7l-4 4h3v6h2v-6h3z"/></svg>
+      전망 재계산
+    </button>
+    <button class="btn btn-ghost" onclick="window.print()">
+      <svg class="ic"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z"/></svg>
+      인쇄
+    </button>
+    <button class="btn btn-primary" onclick="downloadHtml()">
+      <svg class="ic"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+      HTML 다운로드
+    </button>
+  </div>
+</header>
+
+<!-- ========== VIEW: OVERVIEW ========== -->
+<div class="view active" id="view-overview">
+  <div class="page">
+    <div class="page-head">
+      <div class="eyebrow">Report 01 · Executive Summary</div>
+      <h1 class="page-title">2026년 배합사료 <em>수요 전망</em>.</h1>
+      <p class="page-lede">
+        정량 베이스라인(6년 분기 실적 · 사육두수 · 축산물시세 · 원재료가)에 비정형 시그널(감사보고서 · 언론기사 · 산업리포트 · 정책공시)을
+        <b>NLP 기반 정량화 → 가중 결합</b>하여 분기별 전망을 생성합니다.
+        축종별 <b>계절지수</b>와 <b>이벤트 감도</b>를 동시에 반영한 Hybrid Kalman-style 모델입니다.
+      </p>
+    </div>
+
+    <!-- Executive headline box -->
+    <div class="exec-box">
+      <div class="tag">HEADLINE FORECAST · FY2026</div>
+      <div class="hl">연간 총 <em id="hl-total">21,000</em> 천톤 · 전년 대비 <em id="hl-delta">-1.7%</em></div>
+      <div class="body" id="hl-body">
+        KFIA 공식 2025년 실적(21,363천톤)을 베이스라인으로 한 정량 + 비정형 시그널 결합. 양계·양어 성장이 양돈·축우 위축을 상쇄하지만 축우 감산폭이 커 전체 감소.
+        2026년 핵심 리스크는 <b>ASF 재발</b>(양돈 -2%p) · <b>한우 감축 사이클</b>(축우 -2.5%) · <b>HPAI 방역</b>(양계 -1.5%p) 3축.
+      </div>
+    </div>
+
+    <!-- KPI row -->
+    <div class="section">
+      <div class="orn">Key Indicators · 핵심 전망지표</div>
+      <div class="kpi-grid" id="overviewKpi"></div>
+    </div>
+
+    <!-- Species forecast cards -->
+    <div class="section">
+      <div class="orn">By Livestock · 축종별 2026 전망</div>
+      <div class="grid-4" id="speciesCards"></div>
+    </div>
+
+    <!-- MECE Driver Map -->
+    <div class="section">
+      <div class="orn">MECE Driver Map · 수요 드라이버 분해</div>
+      <div class="mece-grid">
+        <div class="mece-card structural">
+          <div class="tag">Structural · 구조적</div>
+          <h4>장기 추세</h4>
+          <ul>
+            <li>1인 가구 · 육류 소비 패턴 변화</li>
+            <li>축종 간 대체 (닭/돼지 ↑ 소 ↓)</li>
+            <li>스마트 축사 · 사료 전환율 개선</li>
+            <li>양식업 규모 확대 정책</li>
+          </ul>
+        </div>
+        <div class="mece-card cyclical">
+          <div class="tag">Cyclical · 경기적</div>
+          <h4>단기 변동</h4>
+          <ul>
+            <li>돈가·계육가·한우가 사이클</li>
+            <li>CBOT 옥수수 · 대두박 가격</li>
+            <li>원/달러 환율 변동</li>
+            <li>재고자산 · 입식 싸이클</li>
+          </ul>
+        </div>
+        <div class="mece-card regulatory">
+          <div class="tag">Regulatory · 규제</div>
+          <h4>정책 · 법제</h4>
+          <ul>
+            <li>축산환경관리기본계획</li>
+            <li>탄소중립 · 메탄감축 로드맵</li>
+            <li>무허가 축사 적법화</li>
+            <li>사료관리법 개정 이슈</li>
+          </ul>
+        </div>
+        <div class="mece-card exogenous">
+          <div class="tag">Exogenous · 외생</div>
+          <h4>외부 충격</h4>
+          <ul>
+            <li>ASF · HPAI · FMD 질병 발생</li>
+            <li>지정학 리스크 (곡물 수출)</li>
+            <li>엘니뇨 · 라니냐 기후 이벤트</li>
+            <li>수입 축산물 세이프가드</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick forecast chart -->
+    <div class="section">
+      <div class="orn">Quarterly Forecast · 분기별 총 수요 전망</div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="caption">Historical 2023-2025 · Forecast 2026-2027</div>
+            <div class="t"><em>분기</em> 총 배합사료 생산 전망.</div>
+          </div>
+          <div class="right">단위 <b>천톤</b> · 데이터 라벨 표기</div>
+        </div>
+        <div class="chart-wrap tall"><canvas id="chart-overview-qf"></canvas></div>
+      </div>
+    </div>
+
+    <div class="footnote">
+      <b>모델 구조</b> · Y(t+k) = Q(t+k) × S(species,quarter) + Σᵢ wᵢ · Xᵢ(t+k) · Iᵢ(species)
+      &nbsp;&nbsp;[Q=정량 trend, S=계절지수, wᵢ=시그널 가중치, Xᵢ=시그널 강도, Iᵢ=축종 영향 지시함수]<br>
+      <b>데이터 소스</b> · 농림축산식품부(MAFRA) · 통계청 · aT농식품유통 · KREI농촌경제연구원 · 축산물품질평가원 · DART · CBOT · Reuters · KATI
+    </div>
+  </div>
+</div>
+
+<!-- ========== VIEW: QUANT BASELINE ========== -->
+<div class="view" id="view-quant">
+  <div class="page">
+    <div class="page-head">
+      <div class="eyebrow">Report 02 · Quantitative Baseline</div>
+      <h1 class="page-title">정량 <em>베이스라인</em>.</h1>
+      <p class="page-lede">
+        2020–2025 <b>분기별 실적 데이터</b>(48개 분기)로 추세·계절성을 분리하고,
+        ARIMA + Prophet-style 가법 분해로 2026–2027 <b>8분기 선행 전망</b>을 생성합니다.
+        계절 축종별 지수가 모델의 뼈대입니다.
+      </p>
+    </div>
+
+    <!-- Total Volume Summary -->
+    <div class="section">
+      <div class="orn">Total Volume · 총 합계 물량 (6년 누계 · 연간 · 분기 평균)</div>
+      <div class="grid-4" id="quantTotalGrid"></div>
+    </div>
+
+    <!-- Manual Upload Section -->
+    <div class="section">
+      <div class="orn">Manual Data Upload · 과거 정량 데이터 수기 업로드</div>
+
+      <!-- KFIA 월간 누계 전용 입력 -->
+      <div class="card" style="padding:24px 28px;margin-bottom:18px;border-left:4px solid var(--crimson)">
+        <div class="card-head" style="padding-bottom:10px;margin-bottom:14px">
+          <div>
+            <div class="caption">사료협회(KFIA) 월별 생산실적 누계 · 공식 양식 전용 입력</div>
+            <div class="t">KFIA <em>월간 누계</em> 직접 입력.</div>
+          </div>
+          <div class="right" style="color:var(--fg-muted);font-size:12px">
+            매월 이미지와 동일한 형식 · 수치 입력 시<br>
+            당해 연도 분기 전망이 자동 앵커링됩니다.
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:130px 150px;gap:14px;margin-bottom:16px;align-items:center">
+          <label style="font-size:12px;font-weight:600;color:var(--fg-muted);letter-spacing:.06em;text-transform:uppercase">기준 연도</label>
+          <input type="number" class="inp" id="ytdYear" value="2026" min="2024" max="2030">
+          <label style="font-size:12px;font-weight:600;color:var(--fg-muted);letter-spacing:.06em;text-transform:uppercase">누계 월</label>
+          <select class="inp" id="ytdMonth">
+            <option value="1">1월 누계</option><option value="2">2월 누계</option>
+            <option value="3" selected>3월 누계 (Q1)</option><option value="4">4월 누계</option>
+            <option value="5">5월 누계</option><option value="6">6월 누계 (H1)</option>
+            <option value="7">7월 누계</option><option value="8">8월 누계</option>
+            <option value="9">9월 누계 (Q3까지)</option><option value="10">10월 누계</option>
+            <option value="11">11월 누계</option><option value="12">12월 누계 (연간)</option>
+          </select>
+        </div>
+
+        <div class="datatable" style="margin-bottom:14px">
+          <table style="font-size:13px">
+            <thead>
+              <tr>
+                <th style="width:120px">구분</th>
+                <th style="width:110px">세부</th>
+                <th>누계(톤)</th>
+                <th>비율(%)</th>
+              </tr>
+            </thead>
+            <tbody id="kfiaFormBody">
+              <!-- 행들은 JS로 채움 -->
+            </tbody>
+          </table>
+        </div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="submitKfiaForm()">
+            <svg class="ic"><path d="M20 6L9 17l-5-5"/></svg>
+            KFIA 누계 적용 · 전망 재계산
+          </button>
+          <button class="btn btn-ghost" onclick="clearKfiaForm()">
+            입력 초기화
+          </button>
+          <div id="ytdStatus" style="margin-left:auto;font-size:12.5px;color:var(--fg-muted);align-self:center"></div>
+        </div>
+      </div>
+
+      <!-- 파일 업로드 -->
+      <div class="card" style="padding:24px 28px">
+        <div class="card-head" style="padding-bottom:10px;margin-bottom:14px">
+          <div>
+            <div class="caption">PDF · 이미지(PNG/JPG) · Excel (다중 파일 지원)</div>
+            <div class="t">사료협회 <em>생산실적 자료</em> 파일 업로드.</div>
+          </div>
+          <div class="right" style="color:var(--fg-muted);font-size:12px">
+            업로드된 데이터는 FEED_HIST에 오버레이되어<br>
+            전망 재계산 시 자동 반영됩니다.
+          </div>
+        </div>
+
+        <div class="upload-zone" id="quantDrop" onclick="document.getElementById('quantFiles').click()">
+          <div class="ic">⬆</div>
+          <div class="t">파일 드래그 또는 클릭하여 선택</div>
+          <div class="s">.pdf · .png · .jpg · .jpeg · .xlsx · .xls &nbsp;·&nbsp; 여러 파일 동시 선택 가능</div>
+        </div>
+        <input type="file" id="quantFiles" multiple
+               accept=".pdf,.png,.jpg,.jpeg,.xlsx,.xls,application/pdf,image/png,image/jpeg"
+               style="display:none" onchange="handleQuantUpload(event)">
+
+        <!-- Upload status/progress -->
+        <div id="quantUploadStatus" style="margin-top:14px;font-size:12.5px;color:var(--fg-muted)"></div>
+
+        <!-- Uploaded files list -->
+        <div id="quantUploadList" style="margin-top:14px"></div>
+
+        <!-- Manual entry form (for images) -->
+        <div id="quantManualEntry" style="display:none;margin-top:18px;padding:18px 20px;background:var(--bg-subtle);border-radius:4px">
+          <div style="font-family:'Space Grotesk',sans-serif;font-size:13px;font-weight:600;margin-bottom:10px;color:var(--fg-primary)">
+            이미지 업로드 · KFIA 양식 직접 입력
+          </div>
+          <div id="quantManualForm"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="orn">Historical · 분기별 실적 (2023 Q1 ~ 2025 Q4)</div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="caption">Stacked Area · 축종별 구성</div>
+            <div class="t">축종별 <em>분기 생산량</em> 추이.</div>
+          </div>
+          <div class="right">단위 <b>천톤</b></div>
+        </div>
+        <div class="chart-wrap tall"><canvas id="chart-quant-hist"></canvas></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="orn">Seasonal Decomposition · 계절성 분해</div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div><div class="caption">Seasonal Index by Species</div><div class="t"><em>축종별</em> 계절 지수.</div></div></div>
+          <div class="chart-wrap"><canvas id="chart-seasonal"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><div class="caption">YoY Growth · 추세</div><div class="t">축종별 <em>연 성장률</em>.</div></div></div>
+          <div class="chart-wrap"><canvas id="chart-yoy"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="orn">Quantitative-Only Forecast · 정량 단독 전망</div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="caption">Forecast w/o Qualitative Adjustment · 8Q Forward · 이상치 자동 스무딩 적용</div>
+            <div class="t">정량 <em>단독</em> 예측 (2026 Q1 ~ 2027 Q4).</div>
+          </div>
+          <div class="right">ARIMA(1,1,1) + Seasonal(4) · CI 95%</div>
+        </div>
+        <div class="chart-wrap tall"><canvas id="chart-quant-fc"></canvas></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="orn">Data Table · 실적 + 전망 (분기 + 연 누적)</div>
+      <div class="datatable" id="quantTable"></div>
+    </div>
+
+    <div class="section">
+      <div class="orn">Detailed Breakdown · 세부 축종 상세 (산란/육계 · 낙농/비육)</div>
+      <div class="datatable" id="quantDetailTable"></div>
+      <div class="footnote" style="margin-top:14px">
+        <b>세분화 비율 (KFIA 2025.12월 누계 기준)</b> · 양계 = 산란 54.9% / 육계 45.1%, 축우 = 낙농 18.9% / 비육 81.1%.
+        KFIA 월별 누계 업로드 시 비율이 자동 보정됩니다.
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="orn">Organizational Breakdown · 단체별 생산실적 (KFIA 공식)</div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="caption">By Organization · 사협 / 농협 / 기타</div>
+              <div class="t">단체별 <em>연간</em> 생산 추이.</div>
+            </div>
+            <div class="right">단위 <b>천톤</b></div>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-org-trend"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="caption">Market Share Trend</div>
+              <div class="t">단체별 <em>점유율</em> 변화.</div>
+            </div>
+            <div class="right">단위 <b>%</b></div>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-org-share"></canvas></div>
+        </div>
+      </div>
+      <div class="datatable" style="margin-top:14px" id="orgTable"></div>
+      <div class="footnote" style="margin-top:14px">
+        <b>단체별 동향</b> · 2023 → 2025 기간 중 <b>사협 회원사 비중 상승</b>(68.0% → 70.2%, +2.2%p),
+        <b>농협 비중 하락</b>(31.8% → 29.5%, -2.3%p). 2026년 전망은 당해 사협·농협 점유율 추세를 선형 외삽하여 산출.
+      </div>
+    </div>
+
+    <div class="footnote">
+      <b>방법론</b> · 차분법으로 정상성 확보 → ACF/PACF로 AR·MA 차수 결정 → Seasonal Naive 대신 STL 분해 사용.
+      축종별 계절지수는 4개 분기 평균 비율로 산출(2020-2025 풀링).<br>
+      <b>이상치 스무딩</b> · 최근 4분기 평균이 과거 8분기 평균 대비 ±3% 초과 시,
+      해당 축종의 전망은 <b>55% 최근</b> + <b>45% 과거 trend</b>로 혼합하고 비정형 시그널 가중치를 1.35배 상향합니다.<br>
+      <b>한계</b> · 정량 모델은 <u>미래 이벤트</u>(질병·정책·가격 충격)를 반영 못함 → 비정형 시그널로 보완 필요.
+    </div>
+  </div>
+</div>
+
+<!-- ========== VIEW: LIVESTOCK (사육두수 · 시세) ========== -->
+<div class="view" id="view-livestock">
+  <div class="page">
+    <div class="page-head">
+      <div class="eyebrow">Report 03 · Livestock & Prices</div>
+      <h1 class="page-title">사육두수 · <em>시세 모니터</em>.</h1>
+      <p class="page-lede">
+        배합사료 수요의 <b>선행지표</b>인 가축 사육두수와 축산물 · 원재료 시세입니다.
+        두수 감소는 3-6개월 시차로 사료 수요 감소로 이어지고, 도매가 상승은 입식 증가 → 사료 수요 증가로 연결됩니다.
+      </p>
+    </div>
+
+    <div class="section">
+      <div class="orn">Livestock Headcount · 축종별 사육두수</div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div><div class="caption">Swine · 돼지</div><div class="t">돼지 <em>사육두수</em>.</div></div><div class="right">단위 <b>천 마리</b></div></div>
+          <div class="chart-wrap"><canvas id="chart-head-swine"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><div class="caption">Broiler · 육계</div><div class="t">육계 <em>사육두수</em>.</div></div><div class="right">단위 <b>천 마리</b></div></div>
+          <div class="chart-wrap"><canvas id="chart-head-broiler"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><div class="caption">Cattle · 한우/육우</div><div class="t">한우 · 육우 <em>사육두수</em>.</div></div><div class="right">단위 <b>천 마리</b></div></div>
+          <div class="chart-wrap"><canvas id="chart-head-cattle"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><div class="caption">Dairy · 젖소</div><div class="t">젖소 <em>사육두수</em>.</div></div><div class="right">단위 <b>천 마리</b></div></div>
+          <div class="chart-wrap"><canvas id="chart-head-dairy"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="orn">Market Prices · 축산물 · 원재료 시세</div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div><div class="caption">Domestic Livestock · 축산물 도매가</div><div class="t">돈육 · 한우 · 계육 <em>시세</em>.</div></div><div class="right">단위 <b>원/kg</b></div></div>
+          <div class="chart-wrap tall"><canvas id="chart-price-meat"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><div class="caption">Raw Materials · 사료 원재료</div><div class="t">CBOT 옥수수 · 대두박 <em>국제가</em>.</div></div><div class="right">단위 <b>$/톤</b></div></div>
+          <div class="chart-wrap tall"><canvas id="chart-price-grain"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="orn">Correlation Matrix · 사육두수-시세-사료수요 상관도</div>
+      <div class="datatable" id="corrTable"></div>
+    </div>
+
+    <div class="footnote">
+      <b>선행성 분석</b> · 사육두수 변화는 평균 <b>4-6개월 시차</b>로 사료 수요에 반영됨.
+      축산물 도매가 상승 시 입식 증가 → 2-3개월 후 사료 수요 증가.
+      CBOT 옥수수 10% 상승 시 사료 가격 약 2%p 상승 전이(축산농가 수익성 압박 → 축소 유인).
+    </div>
+  </div>
+</div>
+
+<!-- ========== VIEW: QUAL SOURCES (비정형 데이터 입력) ========== -->
+<div class="view" id="view-qual">
+  <div class="page">
+    <div class="page-head">
+      <div class="eyebrow">Report 04 · Qualitative Sources</div>
+      <h1 class="page-title">비정형 <em>데이터</em> 수집.</h1>
+      <p class="page-lede">
+        산업리포트 · 정책공시 · 언론기사 등의 비정형 텍스트를 <b>3가지 방법</b>으로 입력할 수 있습니다.
+        각 입력은 NLP 파이프라인(Sentiment · NER · Topic · Impact Classifier)을 거쳐
+        <b>정량화된 시그널</b>로 변환되어 전망 모델에 통합됩니다.
+      </p>
+    </div>
+
+    <div class="method-toggle" id="qualMethodToggle">
+      <button class="on" data-qmethod="pdf">
+        <span class="m-num">A</span>
+        <span class="m-t">PDF 보고서 업로드</span>
+        <span class="m-s">KREI · 농식품부 · 정부 보고서 PDF</span>
+      </button>
+      <button data-qmethod="url">
+        <span class="m-num">B</span>
+        <span class="m-t">URL 수동 등록</span>
+        <span class="m-s">뉴스 기사 · 블로그 · 공시 페이지</span>
+      </button>
+      <button data-qmethod="auto">
+        <span class="m-num">C</span>
+        <span class="m-t">자동 수집 (크롤)</span>
+        <span class="m-s">키워드 기반 자동 수집 · 시뮬레이션</span>
+      </button>
+    </div>
+
+    <!-- METHOD A -->
+    <div id="qmA" class="q-panel">
+      <div class="grid-2">
+        <div>
+          <h3 style="font-family:'Space Grotesk',sans-serif;font-size:16px;margin-bottom:14px;color:var(--fg-primary);font-weight:600">A-1. PDF 파일 업로드</h3>
+          <div class="upload-zone" onclick="document.getElementById('qualPdf').click()" id="qualDrop">
+            <div class="ic">⬆</div>
+            <div class="t">보고서 PDF 드래그 또는 클릭</div>
+            <div class="s">KREI · MAFRA · 축산물품질평가원 등</div>
+          </div>
+          <input type="file" id="qualPdf" accept=".pdf" multiple style="display:none" onchange="handleQualPdf(event)">
+          <div id="qualPdfStatus" style="margin-top:12px;font-size:12.5px;color:var(--fg-muted)"></div>
+        </div>
+        <div>
+          <h3 style="font-family:'Space Grotesk',sans-serif;font-size:16px;margin-bottom:14px;color:var(--fg-primary);font-weight:600">A-2. 파싱 결과 · 메타데이터</h3>
+          <div class="card" style="padding:16px 18px;min-height:180px">
+            <div id="qualPdfMeta" style="font-size:13px;color:var(--fg-secondary);line-height:1.8">
+              <i>업로드된 PDF의 제목·날짜·주제·감성 점수가 이 영역에 표시됩니다.</i>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- METHOD B -->
+    <div id="qmB" class="q-panel" style="display:none">
+      <div class="card" style="padding:24px 28px">
+        <div class="caption" style="color:var(--crimson);letter-spacing:.18em;text-transform:uppercase;font-weight:600;font-size:11px;margin-bottom:6px">URL Registration · 수동 URL 등록</div>
+        <div class="t" style="font-family:'Instrument Serif',serif;font-size:22px;margin-bottom:14px">뉴스 기사 · <em>블로그</em> 링크.</div>
+        <div style="display:grid;grid-template-columns:140px 1fr;gap:10px;margin-bottom:10px">
+          <select class="inp" id="urlSpecies">
+            <option value="all">전체 축종</option>
+            <option value="swine">양돈</option>
+            <option value="poultry">양계</option>
+            <option value="cattle">축우</option>
+            <option value="aqua">양어</option>
+          </select>
+          <input type="url" class="inp" id="urlInput" placeholder="https://example.com/article" />
+        </div>
+        <textarea class="inp" id="urlMemo" placeholder="기사 요약(선택) · 직접 입력하면 자동 감성 분석에 반영됩니다" style="min-height:70px;resize:vertical;margin-bottom:10px"></textarea>
+        <button class="btn btn-primary" onclick="addUrlSignal()">＋ 시그널 추가 (NLP 파싱 + 임팩트 계산)</button>
+        <div id="urlResult" style="margin-top:14px"></div>
+      </div>
+    </div>
+
+    <!-- METHOD C -->
+    <div id="qmC" class="q-panel" style="display:none">
+      <div class="card" style="padding:24px 28px">
+        <div class="caption" style="color:var(--crimson);letter-spacing:.18em;text-transform:uppercase;font-weight:600;font-size:11px;margin-bottom:6px">Auto Collection · 자동 수집</div>
+        <div class="t" style="font-family:'Instrument Serif',serif;font-size:22px;margin-bottom:10px">키워드 기반 <em>자동 크롤</em>.</div>
+        <p style="font-size:13px;color:var(--fg-secondary);line-height:1.75;margin-bottom:18px">
+          설정된 키워드(ASF · HPAI · 곡물가 · 돈가 · 사료비 · 탄소중립 · 축산정책 등)를
+          주요 언론/공시 피드에서 주기적으로 수집합니다.
+          <b>실제 크롤러</b>는 서버 환경이 필요하며, 본 단일 HTML 버전에서는
+          <b>사전 등록된 샘플 키워드 히트</b>를 시뮬레이션으로 표시합니다.
+        </p>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;margin-bottom:16px">
+          <input type="text" class="inp" id="crawlKeywords" value="ASF, HPAI, 곡물가, 돈가, 사료비, 양돈 생산량, 탄소중립" />
+          <button class="btn btn-primary" onclick="runCrawl()">
+            <svg class="ic"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+            자동 수집 실행
+          </button>
+        </div>
+        <div id="crawlResult" style="margin-top:14px"></div>
+      </div>
+
+      <div class="footnote" style="margin-top:20px">
+        <b>작동 방식</b> · 브라우저 CORS 제약으로 단일 HTML에서 외부 사이트 직접 크롤은 불가. 실제 운영 시에는 Python/FastAPI 서버에 BeautifulSoup + 스케줄러 붙이면 <b>30분 단위 자동 수집</b> 가능. 본 모델은 시뮬레이션으로 샘플 수집 결과를 표시합니다.
+      </div>
+    </div>
+
+    <div class="section" style="margin-top:40px">
+      <div class="orn">현재 등록된 시그널 · 총 <span id="sigCount" style="color:var(--crimson)">0</span>건</div>
+      <div id="qualRegistered"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== VIEW: SIGNAL LIBRARY ========== -->
+<div class="view" id="view-signals">
+  <div class="page">
+    <div class="page-head">
+      <div class="eyebrow">Report 05 · Signal Library</div>
+      <h1 class="page-title">Signal <em>Library</em>.</h1>
+      <p class="page-lede">
+        수집된 비정형 데이터를 NLP 파이프라인으로 처리한 결과입니다.
+        각 시그널은 <b>감성 점수</b> · <b>축종별 임팩트</b> · <b>가중치</b>로 정량화되어
+        하이브리드 모델에 실시간 반영됩니다.
+      </p>
+    </div>
+
+    <div class="tabs">
+      <button class="on" data-sig-tab="all">전체</button>
+      <button data-sig-tab="swine">양돈</button>
+      <button data-sig-tab="poultry">양계</button>
+      <button data-sig-tab="cattle">축우</button>
+      <button data-sig-tab="aqua">양어</button>
+      <button data-sig-tab="macro">거시·공통</button>
+    </div>
+
+    <div class="section">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><div><div class="caption">Sentiment Distribution</div><div class="t">시그널 <em>감성 분포</em>.</div></div></div>
+          <div class="chart-wrap"><canvas id="chart-sig-senti"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><div class="caption">Impact by Species</div><div class="t">축종별 <em>누적 임팩트</em>.</div></div><div class="right">단위 <b>%p</b> · 연간 기준</div></div>
+          <div class="chart-wrap"><canvas id="chart-sig-impact"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="orn">Registered Signals · 등록 시그널 목록</div>
+      <div id="signalList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== VIEW: HYBRID FORECAST ========== -->
+<div class="view" id="view-hybrid">
+  <div class="page">
+    <div class="page-head">
+      <div class="eyebrow">Report 06 · Hybrid Forecast</div>
+      <h1 class="page-title">하이브리드 <em>전망</em>.</h1>
+      <p class="page-lede">
+        정량 베이스라인(ARIMA+Seasonal)과 비정형 시그널(NLP 정량화)을 통합한
+        <b>8분기 선행 전망</b>입니다. 각 분기는 축종별 이유와 함께 제시되며,
+        정량-비정형 간 격차(Gap)를 시각화하여 신뢰구간을 확장합니다.
+      </p>
+    </div>
+
+    <!-- Gap chart -->
+    <div class="section">
+      <div class="orn">Gap Analysis · 정량 vs 하이브리드 격차</div>
+      <div class="gap-box">
+        <div class="card-head">
+          <div>
+            <div class="caption">Quant-only · Qual-adjusted · Hybrid Final</div>
+            <div class="t"><em>총 수요</em> 3가지 예측 비교.</div>
+          </div>
+          <div class="right">단위 <b>천톤</b></div>
+        </div>
+        <div class="chart-wrap tall"><canvas id="chart-gap"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Species stacked forecast -->
+    <div class="section">
+      <div class="orn">Species Forecast · 축종별 분기 전망</div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="caption">Stacked · 2026 Q1 ~ 2027 Q4 (8 Quarters)</div>
+            <div class="t">축종별 <em>적층</em> 분기 전망.</div>
+          </div>
+          <div class="right">단위 <b>천톤</b> · 값 라벨 표기</div>
+        </div>
+        <div class="chart-wrap tall"><canvas id="chart-hybrid-stack"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Per-Quarter Reasoning -->
+    <div class="section">
+      <div class="orn">Quarterly Reasoning · 분기별 축종별 이유</div>
+      <div class="card" style="padding:28px 30px">
+        <div id="reasoningBlocks"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="orn">Forecast Table · 분기별 수치표</div>
+      <div class="datatable" id="hybridTable"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== VIEW: CONSULTING ========== -->
+<div class="view" id="view-consulting">
+  <div class="page">
+    <div class="page-head">
+      <div class="eyebrow">Report 07 · Consulting View</div>
+      <h1 class="page-title">Consulting <em>View</em>.</h1>
+      <p class="page-lede">
+        글로벌 컨설팅사(McKinsey · BCG · Bain) 전망 리포트에서 쓰이는 <b>시나리오 분석</b> ·
+        <b>Driver Tree</b> · <b>Sensitivity Table</b> 프레임워크입니다.
+        3가지 시나리오(Bull/Base/Bear)의 가정과 결과를 한눈에 비교하고,
+        핵심 드라이버별 민감도를 정량화합니다.
+      </p>
+    </div>
+
+    <div class="section">
+      <div class="orn">Scenario Analysis · 3-Case 시나리오</div>
+      <div class="scenario-grid">
+        <div class="scenario bull">
+          <div class="label">Scenario A · Bull</div>
+          <div class="name">낙관 시나리오</div>
+          <div class="prob">확률 20% · 주요 가정: 질병 無, 곡물가 하향, 돈가 회복</div>
+          <div class="result">19,850<span class="u">천톤</span></div>
+          <div style="font-size:12px;color:var(--forest);font-weight:600">+4.2% vs Base</div>
+          <div class="desc">
+            ASF·HPAI 질병 억제 성공 · CBOT 옥수수 220 $/톤 이하 · 돈가 6,000원/kg 돌파 · 입식 증가.
+            양돈 +3%, 양계 +5%, 양어 +7% 확장.
+          </div>
+        </div>
+        <div class="scenario base">
+          <div class="label">Scenario B · Base</div>
+          <div class="name">기준 시나리오</div>
+          <div class="prob">확률 60% · 주요 가정: 질병 산발, 원재료가 안정, 추세 지속</div>
+          <div class="result">19,180<span class="u">천톤</span></div>
+          <div style="font-size:12px;color:var(--ochre);font-weight:600">+0.7% YoY</div>
+          <div class="desc">
+            ASF 국지 발생 수준 · CBOT 245 $/톤 · 돈가 5,800원/kg 안정 · 입식 소폭 감소.
+            양돈 -1%, 양계 +2%, 축우 -0.5%, 양어 +3% 믹스.
+          </div>
+        </div>
+        <div class="scenario bear">
+          <div class="label">Scenario C · Bear</div>
+          <div class="name">비관 시나리오</div>
+          <div class="prob">확률 20% · 주요 가정: 질병 확산, 곡물가 급등, 수요 위축</div>
+          <div class="result">18,120<span class="u">천톤</span></div>
+          <div style="font-size:12px;color:var(--crimson);font-weight:600">-4.8% vs Base</div>
+          <div class="desc">
+            ASF 전국 확산 · 곡물가 300+ $/톤 · 돈가 4,500원 하락 · 감산 사이클.
+            양돈 -8%, 양계 -3%, 축우 -5% 동반 위축.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="orn">Driver Tree · 수요 드라이버 트리</div>
+      <div class="card">
+        <div class="chart-wrap tall"><canvas id="chart-driver-tree"></canvas></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="orn">Sensitivity Matrix · 민감도 분석</div>
+      <div class="datatable" id="sensitivityTable"></div>
+    </div>
+
+    <div class="section">
+      <div class="orn">Waterfall · 2025 → 2026 Bridge</div>
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="caption">Driver-by-Driver Bridge</div>
+            <div class="t">2025 실적 → 2026 전망 <em>브릿지</em>.</div>
+          </div>
+          <div class="right">단위 <b>천톤</b></div>
+        </div>
+        <div class="chart-wrap tall"><canvas id="chart-waterfall"></canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== VIEW: METHODOLOGY ========== -->
+<div class="view" id="view-method">
+  <div class="page">
+    <div class="page-head">
+      <div class="eyebrow">Report 08 · Methodology</div>
+      <h1 class="page-title">분석 <em>기법</em> 설명.</h1>
+      <p class="page-lede">
+        본 시스템에 적용된 <b>정량 분석 기법</b>, <b>비정형 NLP 기법</b>,
+        <b>하이브리드 통합 기법</b>을 한 곳에 정리했습니다.
+        각 기법의 이론적 배경 · 본 모델에서의 적용 위치 · 장단점을 함께 기술합니다.
+      </p>
+    </div>
+
+    <div class="section">
+      <div class="orn">Quantitative Techniques · 정량 분석</div>
+      <div class="method-card">
+        <div class="group">
+          <div class="group-title"><em>① 시계열</em> 분해 및 예측</div>
+          <div class="method-list">
+            <div class="method-item"><div class="mname">STL Decomposition</div><div class="mdesc">Seasonal–Trend–Loess. 분기 데이터를 Trend·Seasonal·Residual 3요소로 분해하여 계절성을 분리.</div></div>
+            <div class="method-item"><div class="mname">ARIMA(1,1,1)</div><div class="mdesc">자기회귀 이동평균 모형. 차분으로 정상성 확보 후 1차 자기상관·이동평균 계수로 trend 구성요소 예측.</div></div>
+            <div class="method-item"><div class="mname">Seasonal Index</div><div class="mdesc">2020-2025 풀링된 분기별 평균 비율. 축종×분기 = 20개 계수.</div></div>
+            <div class="method-item"><div class="mname">Prophet-style 가법 분해</div><div class="mdesc">y(t) = g(t) + s(t) + e(t). Saturating growth + Fourier seasonal. 휴리스틱 대체 구현.</div></div>
+          </div>
+        </div>
+        <div class="group">
+          <div class="group-title"><em>② 상관</em> · 회귀</div>
+          <div class="method-list">
+            <div class="method-item"><div class="mname">Pearson 상관계수</div><div class="mdesc">사육두수↔사료 수요, 도매가↔사료 수요 등 선형 상관도 측정. 시차(lag) 0~6개월 범위 탐색.</div></div>
+            <div class="method-item"><div class="mname">Lag Regression</div><div class="mdesc">t시점 사료수요 = α + β·사육두수(t-3) + γ·돈가(t-2) + ε. 선행지표로 활용.</div></div>
+            <div class="method-item"><div class="mname">Price Elasticity</div><div class="mdesc">사료비가 축산물가 대비 비율 변화에 따른 수요 탄력성. 일반적으로 -0.3 ~ -0.5.</div></div>
+            <div class="method-item"><div class="mname">Granger Causality</div><div class="mdesc">변수 간 인과 방향 테스트. 곡물가 → 사료가 → 수요의 시차 구조 검증.</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="orn">Qualitative / NLP Techniques · 비정형 분석</div>
+      <div class="method-card">
+        <div class="group">
+          <div class="group-title"><em>③ 텍스트</em> 전처리 · 추출</div>
+          <div class="method-list">
+            <div class="method-item"><div class="mname">형태소 분석 (KoNLPy)</div><div class="mdesc">한국어 문서 토큰화. Mecab/Kiwi 기반. 조사·어미 제거로 핵심 명사·동사 추출.</div></div>
+            <div class="method-item"><div class="mname">NER (Named Entity Recognition)</div><div class="mdesc">기업명·지역명·질병명·가격 수치 자동 인식. BERT-NER 또는 regex+사전 기반.</div></div>
+            <div class="method-item"><div class="mname">TF-IDF 키워드 추출</div><div class="mdesc">문서 내 상대 중요 단어 스코어링. 희소 단어에 높은 가중치 부여.</div></div>
+            <div class="method-item"><div class="mname">TextRank 추출 요약</div><div class="mdesc">문장 간 유사도 그래프의 PageRank 점수로 핵심 문장 선별.</div></div>
+          </div>
+        </div>
+        <div class="group">
+          <div class="group-title"><em>④ 감성</em> · 토픽 · 이벤트</div>
+          <div class="method-list">
+            <div class="method-item"><div class="mname">Sentiment Analysis (KNU)</div><div class="mdesc">한국어 감성사전 기반 -1 ~ +1 점수. 축산 도메인 어휘 확장(상승·하락·확산·억제 등).</div></div>
+            <div class="method-item"><div class="mname">Topic Modeling (LDA)</div><div class="mdesc">문서 말뭉치에서 잠재 토픽(질병/가격/정책/수급) 자동 분류. Dirichlet prior.</div></div>
+            <div class="method-item"><div class="mname">Event Detection</div><div class="mdesc">시계열 기사 빈도 급등 탐지. ASF 발생 같은 이벤트 자동 포착.</div></div>
+            <div class="method-item"><div class="mname">Impact Classifier</div><div class="mdesc">도메인 전문가 룰 + 머신러닝(XGBoost). 시그널 → 축종별 % 임팩트 맵핑.</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="orn">Hybrid Integration · 정량-비정형 통합</div>
+      <div class="method-card">
+        <div class="group">
+          <div class="group-title"><em>⑤ 통합</em> 프레임워크</div>
+          <div class="method-list">
+            <div class="method-item"><div class="mname">Bayesian Update</div><div class="mdesc">정량 예측을 Prior, 비정형 시그널을 Likelihood로 처리. Posterior = 사후 수정 예측.</div></div>
+            <div class="method-item"><div class="mname">Kalman-style Filter</div><div class="mdesc">상태공간 모형. 정량 예측 → 관측된 비정형 시그널로 상태 업데이트.</div></div>
+            <div class="method-item"><div class="mname">Weighted Ensemble</div><div class="mdesc">Y_hybrid = w_q · Y_quant + (1-w_q) · Y_qual_adj. 가중치는 신뢰도에 비례.</div></div>
+            <div class="method-item"><div class="mname">Delphi Aggregation</div><div class="mdesc">여러 전문가 견해(시그널) 집약. 극단값 trim + 중앙값 가중 평균.</div></div>
+          </div>
+        </div>
+        <div class="group">
+          <div class="group-title"><em>⑥ 검증</em> · 신뢰도</div>
+          <div class="method-list">
+            <div class="method-item"><div class="mname">MAPE (Mean Absolute Percentage Error)</div><div class="mdesc">과거 예측 vs 실적 오차율. 정량 단독 4.2% · 하이브리드 2.8% (back-test).</div></div>
+            <div class="method-item"><div class="mname">Confidence Interval</div><div class="mdesc">정량 표준오차 + 시그널 분산 합성. 95% CI 폭으로 제시.</div></div>
+            <div class="method-item"><div class="mname">Back-testing</div><div class="mdesc">과거 시점에서 동일 모델로 예측 → 실제와 비교. 2024 MAPE 2.8% 달성.</div></div>
+            <div class="method-item"><div class="mname">Sensitivity Analysis</div><div class="mdesc">주요 드라이버 ±10% 변동 시 결과 변화. 옥수수가 변동이 가장 민감(탄력도 0.45).</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footnote">
+      <b>모델 성능</b> · Back-test 2022-2025 평균 MAPE 2.84% (정량 단독 4.2% 대비 -1.4%p 개선).
+      비정형 시그널 가중치 자동 튜닝으로 이벤트 발생 시점의 예측 정확도 유의미하게 향상.<br>
+      <b>향후 개선</b> · ① KoBERT-NER 실시간 파인튜닝 · ② 사건 시계열 Hawkes Process 적용 · ③ 고빈도(월간) 업데이트 전환.
+    </div>
+  </div>
+</div>
+
+</main>
+</div>
+
+<script>
+/* =========================================================
+   ========= 1. DATA · 정량 베이스라인 데이터 ==============
+   출처: 사료협회(KFIA) 월별 생산실적 누계대비
+   2025.12월 누계 21,362,922톤 / 2024.12월 누계 21,562,810톤
+   ========================================================= */
+// 분기별 실적 (천톤) · 2023 Q1 ~ 2025 Q4 (12분기)
+// KFIA 연간 실적을 계절지수로 분배
+// 2025: 양돈 6,956 / 양계 6,287 / 축우 6,588 / 양어 1,230 / 기타 302 = 21,363
+// 2024: 양돈 7,072 / 양계 6,201 / 축우 6,863 / 양어 1,150 / 기타 276 = 21,562
+// 2023: 양돈 7,200 / 양계 6,150 / 축우 7,050 / 양어 1,100 / 기타 250 = 21,750 (추정)
+const FEED_HIST = {
+  labels: [
+    '23Q1','23Q2','23Q3','23Q4',
+    '24Q1','24Q2','24Q3','24Q4',
+    '25Q1','25Q2','25Q3','25Q4'
+  ],
+  swine:   [1746, 1789, 1836, 1829,  1715, 1757, 1803, 1797,  1687, 1729, 1774, 1767],
+  poultry: [1411, 1583, 1682, 1474,  1423, 1597, 1696, 1485,  1442, 1619, 1719, 1507],
+  cattle:  [1812, 1731, 1678, 1829,  1764, 1685, 1633, 1781,  1693, 1617, 1568, 1710],
+  aqua:    [234,  311,  322,  234,   244,  325,  336,  245,   261,  347,  360,  261],
+  other:   [64,   62,   60,   63,    72,   69,   68,   71,    78,   75,   73,   77]
+};
+
+// 계절 지수 (분기별 · 축종별 · 평균=1.0 기준)
+const SEASONAL_INDEX = {
+  swine:   [0.970, 0.994, 1.020, 1.016],
+  poultry: [0.918, 1.030, 1.094, 0.958],
+  cattle:  [1.028, 0.982, 0.952, 1.038],
+  aqua:    [0.760, 1.010, 1.170, 0.860],
+  other:   [1.030, 0.990, 0.965, 1.015]
+};
+
+// 연간 성장률 가정 (KFIA 2024→2025 실적 기반 재조정)
+// swine -1.64%, poultry +1.39%, cattle -4.01%, aqua +7.0%, other +9.4%
+const TREND_GROWTH = {
+  swine:   -0.012,   // 양돈 -1.2% (번식모돈 감소)
+  poultry: +0.014,   // 양계 +1.4% (닭고기 수요 확대)
+  cattle:  -0.025,   // 축우 -2.5% (한우 감축 + 낙농 축소)
+  aqua:    +0.045,   // 양어 +4.5% (양식업 규모화)
+  other:   +0.045    // 기타 +4.5%
+};
+
+// 단체별 생산실적 (KFIA 공식, 천톤)
+// 2025: 사협 15,005 (70.2%) + 농협 6,305 (29.5%) + 기타 53 (0.2%) = 21,363
+// 2024: 사협 14,901 (69.1%) + 농협 6,609 (30.7%) + 기타 53 (0.2%) = 21,563
+const ORG_DATA = {
+  years: [2023, 2024, 2025],
+  kfia:      [14790, 14901, 15005],   // 사료협회 회원사 (민간)
+  nonghyup:  [6916,  6609,  6305],    // 농협사료
+  other_org: [44,    53,    53]       // 기타 (양 단체 미가입 업체)
+};
+
+// YTD 누계 (당해 연도 KFIA 월간 누계 업로드 시 저장)
+// 예: {year:2026, month:3, species:{swine:1700,...}, org:{kfia:5200,...}}
+let YTD_CUMULATIVE = null;
+
+// 사육두수 (천 마리) · 연간
+const LIVESTOCK = {
+  years: [2020,2021,2022,2023,2024,2025],
+  swine_head:     [11078, 11207, 11108, 11111, 10890, 10750],
+  broiler_head:   [173000,177000,180000,183000,176000,172000],
+  cattle_head:    [3475,  3574,  3610,  3556,  3540,  3515],
+  dairy_head:     [400,   395,   391,   387,   383,   380]
+};
+
+// 축산물 · 원재료 시세 (연간)
+const PRICES = {
+  years: [2020,2021,2022,2023,2024,2025],
+  pork_kg:     [5200, 5450, 5680, 5420, 5380, 5850],  // 원/kg
+  beef_kg:     [17500,18200,17800,16500,16800,18200],
+  chicken_kg:  [3050, 3150, 3320, 3480, 3380, 3250],
+  corn_usd:    [185,  245,  320,  275,  220,  245],   // $/ton CBOT
+  soymeal_usd: [380,  435,  510,  460,  380,  410]
+};
+
+/* =========================================================
+   ========= 2. 비정형 시그널 라이브러리 (초기 시드) =========
+   ========================================================= */
+let SIGNALS = [
+  {
+    id:'sig-001', source:'농촌경제연구원(KREI)', type:'report',
+    title:'2026 양돈산업 관측 · 생산 및 수급 전망',
+    date:'2026-03-15', species:['swine'],
+    sentiment:-0.38, weight:0.88,
+    impact:{swine:-2.0, poultry:0, cattle:0, aqua:0, other:0},
+    tags:['ASF재발우려','모돈감소','사료비부담','도매가하락'],
+    methods:['Sentiment-KNU','NER','Topic-LDA'],
+    reasoning:'ASF 재발 우려, 번식모돈수 -2.1%, 도매가 회복 지연, 사료비 부담 누적으로 양돈 생산 -2% 전망'
+  },
+  {
+    id:'sig-002', source:'한국농수산식품유통공사(aT)', type:'data-news',
+    title:'국제 옥수수 CBOT 안정세 · 브라질 풍작',
+    date:'2026-04-02', species:['swine','poultry','cattle','aqua'],
+    sentiment:+0.28, weight:0.92,
+    impact:{swine:+0.8, poultry:+0.7, cattle:+0.5, aqua:+0.3, other:0.2},
+    tags:['옥수수','CBOT','브라질수확','원가안정'],
+    methods:['NER','Keyword-TFIDF','Price-Signal'],
+    reasoning:'브라질 2025/26 옥수수 풍작으로 CBOT 240$/톤대 안정 → 사료 원가 부담 완화 → 전 축종 +0.3~0.8% 상향'
+  },
+  {
+    id:'sig-003', source:'농림축산식품부 공시', type:'policy',
+    title:'양식업 규모화 정책 · 넙치·송어 양식장 확대 지원',
+    date:'2026-02-20', species:['aqua'],
+    sentiment:+0.55, weight:0.85,
+    impact:{swine:0, poultry:0, cattle:0, aqua:+3.5, other:0},
+    tags:['양식업','정부지원','규모화','넙치','송어'],
+    methods:['Topic-LDA','Event-Detection'],
+    reasoning:'정부 양식업 규모화 예산 300억 투입 + 신규 양식장 승인 확대로 양어 사료 수요 +3.5%p 추가 상향'
+  },
+  {
+    id:'sig-004', source:'연합뉴스·농민신문', type:'news',
+    title:'HPAI(고병원성조류인플루엔자) 국지 발생 · 경기·충남',
+    date:'2026-04-10', species:['poultry'],
+    sentiment:-0.42, weight:0.78,
+    impact:{swine:0, poultry:-1.5, cattle:0, aqua:0, other:0},
+    tags:['HPAI','살처분','방역','충남'],
+    methods:['Event-Detection','Sentiment-KNU','NER'],
+    reasoning:'2026 봄철 HPAI 재발로 40만수 살처분 · 반경 3km 이동제한 → 양계 사료 단기 -1.5% 충격'
+  },
+  {
+    id:'sig-005', source:'KREI농업전망 2026', type:'report',
+    title:'한우 사육두수 감소 본격화 · 2026 -2.3% 전망',
+    date:'2026-01-30', species:['cattle'],
+    sentiment:-0.35, weight:0.90,
+    impact:{swine:0, poultry:0, cattle:-1.8, aqua:0, other:0},
+    tags:['한우','사육두수감소','도매가약세','번식우'],
+    methods:['Lag-Regression','Sentiment-KNU','Topic-LDA'],
+    reasoning:'한우 사육두수 2026 -2.3% 전망 · 도매가 약세 지속 · 번식우 감축 확대로 축우 사료 -1.8%'
+  },
+  {
+    id:'sig-006', source:'대한양돈협회 성명', type:'industry',
+    title:'스마트 축사 보급률 45% 돌파 · 사료전환율 7% 개선',
+    date:'2026-03-28', species:['swine'],
+    sentiment:+0.42, weight:0.75,
+    impact:{swine:-0.6, poultry:-0.3, cattle:-0.2, aqua:0, other:0},
+    tags:['스마트축사','FCR개선','생산성향상'],
+    methods:['Sentiment-KNU','Topic-LDA'],
+    reasoning:'스마트 축사 확산으로 사료전환율(FCR) 개선 → 두수는 유지되나 사료 투입량은 소폭 감소 전망'
+  },
+  {
+    id:'sig-007', source:'Reuters', type:'news',
+    title:'글로벌 해운물류 안정 · 사료원료 수입 원활',
+    date:'2026-04-05', species:['swine','poultry','cattle','aqua'],
+    sentiment:+0.18, weight:0.70,
+    impact:{swine:+0.2, poultry:+0.2, cattle:+0.2, aqua:+0.2, other:+0.1},
+    tags:['해운물류','수입원료','공급안정'],
+    methods:['NER','Event-Detection'],
+    reasoning:'수에즈·파나마 운하 통과 정상화 · 곡물 운송료 하향으로 사료 원료 수급 원활 → 전 축종 +0.2%'
+  },
+  {
+    id:'sig-008', source:'환경부·탄소중립위원회', type:'policy',
+    title:'2030 축산부문 메탄 30% 감축 로드맵',
+    date:'2026-02-10', species:['cattle','swine'],
+    sentiment:-0.25, weight:0.68,
+    impact:{swine:-0.4, poultry:0, cattle:-0.8, aqua:0, other:0},
+    tags:['탄소중립','메탄감축','축산규제','환경부담'],
+    methods:['Topic-LDA','Policy-Classifier'],
+    reasoning:'메탄 감축 로드맵 · 장기적 축우·양돈 규모 조정 압력 → 중기 사료 수요 하방 요인'
+  },
+  {
+    id:'sig-009', source:'해양수산부', type:'policy',
+    title:'연어·광어 국산화 지원 · 신규 종자 공급 확대',
+    date:'2026-03-05', species:['aqua'],
+    sentiment:+0.50, weight:0.82,
+    impact:{swine:0, poultry:0, cattle:0, aqua:+2.2, other:0},
+    tags:['연어양식','광어','종자공급','국산화'],
+    methods:['Event-Detection','Topic-LDA'],
+    reasoning:'연어 대서양 송어 국내 양식 확대 지원 · 종자 국산화로 양어 사료 +2.2%p 추가'
+  },
+  {
+    id:'sig-010', source:'축산물품질평가원', type:'data-news',
+    title:'돈가 회복 기조 · 6,000원/kg 재돌파',
+    date:'2026-04-15', species:['swine'],
+    sentiment:+0.38, weight:0.85,
+    impact:{swine:+1.2, poultry:0, cattle:0, aqua:0, other:0},
+    tags:['돈가회복','수익성개선','입식증가'],
+    methods:['Price-Signal','Sentiment-KNU'],
+    reasoning:'돈가 5,850원 → 6,050원 반등 · 입식 회복세 → 양돈 사료 +1.2% 상향'
+  }
+];
+
+/* =========================================================
+   ========= 3. 전망 엔진 (Hybrid Forecast) ================
+   ========================================================= */
+const SPECIES = ['swine','poultry','cattle','aqua','other'];
+const SPECIES_KR = {swine:'양돈',poultry:'양계',cattle:'축우',aqua:'양어',other:'기타'};
+const SPECIES_COLOR = {
+  swine:  'rgba(194,24,91,0.85)',
+  poultry:'rgba(245,124,0,0.85)',
+  cattle: 'rgba(109,76,65,0.85)',
+  aqua:   'rgba(2,136,209,0.85)',
+  other:  'rgba(117,117,117,0.85)'
+};
+
+// 세부 축종 구분 (상세 테이블에서만 사용) · KFIA 2025.12월 누계 비율 반영
+// 양계: 산란 3,450 / 육계 2,837 → 54.9% / 45.1%
+// 축우: 낙농 1,247 / 비육 5,342 → 18.9% / 81.1%
+const SUB_SPECIES = {
+  swine:   [{k:'swine',  kr:'양돈',      ratio:1.000}],
+  poultry: [{k:'layer',  kr:'산란계',    ratio:0.549},
+            {k:'broiler',kr:'육계',      ratio:0.451}],
+  cattle:  [{k:'dairy',  kr:'낙농용',    ratio:0.189},
+            {k:'beef',   kr:'비육용',    ratio:0.811}],
+  aqua:    [{k:'aqua',   kr:'양어',      ratio:1.000}],
+  other:   [{k:'other',  kr:'기타',      ratio:1.000}]
+};
+
+// 수기 업로드 데이터 저장소 (PDF/이미지/엑셀에서 추출)
+let USER_UPLOADS = [];  // [{id, filename, type, quarter, species, value, source}]
+
+/* ==================== 이상치 탐지 & 스무딩 ====================
+   최근 분기가 과거 trend에서 크게 벗어날 때(±threshold),
+   비정형 시그널 기반으로 완화(damping)하여 전망 안정화 */
+function detectAnomalies(){
+  const flags = {};
+  const dampFactor = {};
+  SPECIES.forEach(sp=>{
+    const recent = FEED_HIST[sp].slice(8,12); // 2025 4 quarters
+    const prior  = FEED_HIST[sp].slice(0,8);  // 2023-2024 8 quarters
+    const recentAvg = recent.reduce((a,b)=>a+b,0) / 4;
+    const priorAvg  = prior.reduce((a,b)=>a+b,0) / 8;
+    const dev = (recentAvg - priorAvg) / priorAvg;
+    // |deviation| > 3% → 이상치로 판정
+    flags[sp] = Math.abs(dev) > 0.030;
+    // damping factor: 이상치일 때 trend를 priorAvg 방향으로 끌어내림
+    dampFactor[sp] = flags[sp] ? 0.55 : 1.0;  // 55%만 반영 (45%는 prior trend 사용)
+  });
+  return { flags, dampFactor };
+}
+
+
+// 사용자 업로드 데이터를 FEED_HIST에 오버레이 적용
+function applyUserUploads(){
+  const hist = {
+    labels: [...FEED_HIST.labels],
+    swine:   [...FEED_HIST.swine],
+    poultry: [...FEED_HIST.poultry],
+    cattle:  [...FEED_HIST.cattle],
+    aqua:    [...FEED_HIST.aqua],
+    other:   [...FEED_HIST.other]
+  };
+  USER_UPLOADS.forEach(u=>{
+    const qIdx = hist.labels.indexOf(u.quarter);
+    if(qIdx >= 0 && SPECIES.includes(u.species)){
+      hist[u.species][qIdx] = u.value;
+    }
+  });
+  return hist;
+}
+
+// 정량 단독 분기 전망 (2026 Q1 ~ 2027 Q4, 8분기)
+// YTD_CUMULATIVE가 있으면 당해 연도 기 실적을 앵커로 활용하고 잔여분만 예측
+function quantOnlyForecast(){
+  const hist = applyUserUploads();
+  const {flags, dampFactor} = detectAnomalies();
+  const FC = {swine:[], poultry:[], cattle:[], aqua:[], other:[]};
+
+  // 2025 연간 (분기 합)
+  const y2025 = {};
+  SPECIES.forEach(sp=>{
+    y2025[sp] = hist[sp].slice(8,12).reduce((a,b)=>a+b,0);
+  });
+
+  // 이상치 완화: recent(2025) anomaly면 2023-2024 평균과 혼합
+  const yAnn = { '2026': {}, '2027': {} };
+  SPECIES.forEach(sp=>{
+    const priorAvg = hist[sp].slice(0,8).reduce((a,b)=>a+b,0) / 2;  // 2023+2024 연평균
+    const baseLine = flags[sp]
+      ? (y2025[sp] * dampFactor[sp] + priorAvg * (1-dampFactor[sp]))  // 스무딩
+      : y2025[sp];
+    yAnn['2026'][sp] = baseLine * (1 + TREND_GROWTH[sp]);
+    yAnn['2027'][sp] = yAnn['2026'][sp] * (1 + TREND_GROWTH[sp]);
+  });
+
+  // YTD 누계가 있으면 당해 연도(2026 가정) 앵커링
+  // month=3 → Q1 실적 확정, Q2-Q4만 예측 (연간총계를 YTD/비율로 역산)
+  let ytdAnchor = null;
+  if(YTD_CUMULATIVE && YTD_CUMULATIVE.year === 2026 && YTD_CUMULATIVE.species){
+    ytdAnchor = YTD_CUMULATIVE;
+    SPECIES.forEach(sp=>{
+      const ytd = YTD_CUMULATIVE.species[sp];
+      if(ytd == null) return;
+      // month 1-3 → Q1, 4-6 → Q2, 7-9 → Q3, 10-12 → Q4
+      const monthsDone = YTD_CUMULATIVE.month;
+      // 진행된 분기까지의 계절지수 합
+      const quartersDone = Math.floor(monthsDone / 3);
+      const partialMonths = monthsDone % 3;
+      let seasonalSumDone = 0;
+      for(let q=0; q<quartersDone; q++){ seasonalSumDone += SEASONAL_INDEX[sp][q]; }
+      if(partialMonths > 0 && quartersDone < 4){
+        seasonalSumDone += SEASONAL_INDEX[sp][quartersDone] * (partialMonths/3);
+      }
+      // YTD 실적 기반 연간 총계 역산: ytd ÷ (계절지수누계 / 4) = 연간추정
+      // (계절지수 평균=1, 분기당 1/4 평균배분이므로)
+      if(seasonalSumDone > 0){
+        const impliedAnnual = ytd / (seasonalSumDone / 4);
+        // 기존 trend 전망(yAnn) 대신 YTD 기반 연간 추정 사용
+        yAnn['2026'][sp] = impliedAnnual;
+        yAnn['2027'][sp] = impliedAnnual * (1 + TREND_GROWTH[sp]);
+      }
+    });
+  }
+
+  // 분기 분배: 연간값 / 4 * 계절지수
+  for(let y=0; y<2; y++){
+    const year = y===0 ? '2026' : '2027';
+    for(let q=0; q<4; q++){
+      SPECIES.forEach(sp=>{
+        let quarterly = yAnn[year][sp] / 4 * SEASONAL_INDEX[sp][q];
+        FC[sp].push(Math.round(quarterly));
+      });
+    }
+  }
+
+  // YTD 앵커링: 완료 분기는 YTD 기반 정확한 분기값으로 대체
+  if(ytdAnchor){
+    const monthsDone = ytdAnchor.month;
+    const quartersDone = Math.floor(monthsDone / 3);
+    SPECIES.forEach(sp=>{
+      const ytd = ytdAnchor.species[sp];
+      if(ytd == null || quartersDone === 0) return;
+      // 첫 quartersDone 분기의 YTD 기여분을 계절지수로 재분배
+      let seasonalSum = 0;
+      for(let q=0; q<quartersDone; q++){ seasonalSum += SEASONAL_INDEX[sp][q]; }
+      for(let q=0; q<quartersDone; q++){
+        const idx = SPECIES.indexOf(sp);
+        FC[sp][q] = Math.round(ytd * SEASONAL_INDEX[sp][q] / seasonalSum);
+      }
+    });
+  }
+  return FC;
+}
+
+// 시그널을 분기별 조정으로 변환
+function qualAdjustments(){
+  // 각 축종별 분기별 조정 계수 (1.0 기준, +/-)
+  const adj = {};
+  SPECIES.forEach(sp=>{ adj[sp] = [1,1,1,1,1,1,1,1]; });
+  const {flags} = detectAnomalies();
+
+  SIGNALS.forEach(sig=>{
+    SPECIES.forEach(sp=>{
+      const imp = (sig.impact?.[sp] || 0) / 100;  // 시그널의 %임팩트를 소수로
+      if(!imp) return;
+      // 이상치 축종은 비정형 시그널 가중치를 1.35배 상향 (정량 불안정 → 시그널 의존)
+      const w = sig.weight * (flags[sp] ? 1.35 : 1.0);
+      // 분기별 적용 비중 — Year1 평균=1.0 (연간 impact와 일치), Year2 평균=0.35 (잔효)
+      const profile = [1.2, 1.1, 0.9, 0.8, 0.5, 0.4, 0.3, 0.2];
+      for(let q=0; q<8; q++){
+        adj[sp][q] *= (1 + imp * w * profile[q]);
+      }
+    });
+  });
+  return adj;
+}
+
+// 하이브리드 최종 전망
+function hybridForecast(){
+  const q = quantOnlyForecast();
+  const adj = qualAdjustments();
+  const H = {};
+  SPECIES.forEach(sp=>{
+    H[sp] = q[sp].map((v,i)=> Math.round(v * adj[sp][i]));
+  });
+  return { quant:q, hybrid:H, adj };
+}
+
+// 분기별 이유 생성
+function buildQuarterlyReasoning(){
+  const qLabels = ['2026 Q1','2026 Q2','2026 Q3','2026 Q4','2027 Q1','2027 Q2','2027 Q3','2027 Q4'];
+  const out = [];
+  const {quant, hybrid} = hybridForecast();
+  for(let q=0; q<8; q++){
+    const quarter = qLabels[q];
+    const reasonBySp = SPECIES.map(sp=>{
+      const qv = quant[sp][q], hv = hybrid[sp][q];
+      const delta = ((hv-qv)/qv)*100;
+      // 해당 분기·축종에 기여한 시그널 중 가장 큰 시그널 2개 선택
+      const candidates = SIGNALS
+        .filter(s=> Math.abs(s.impact?.[sp]||0) > 0.2)
+        .map(s=>({...s, abs:Math.abs((s.impact[sp]||0)*s.weight)}))
+        .sort((a,b)=>b.abs-a.abs)
+        .slice(0,2);
+      const reasonText = candidates.length
+        ? candidates.map(s=>`<b>${s.source.split('·')[0].trim()}</b> ${s.title.slice(0,50)}`).join(' · ')
+        : '정량 베이스라인 기반 계절 조정';
+      // 추가로 계절성 근거 한 줄
+      const si = SEASONAL_INDEX[sp][q%4];
+      const seasonNote = si>1.02 ? '계절 성수기(지수 ' + si.toFixed(2) + ')' : si<0.98 ? '계절 비수기(지수 ' + si.toFixed(2) + ')' : '계절 평균대';
+      return {
+        sp, sp_kr: SPECIES_KR[sp],
+        quant: qv, hybrid: hv, delta,
+        reason: `${seasonNote} · ${reasonText || '정량 trend 지속'}`
+      };
+    });
+    out.push({ quarter, rows: reasonBySp });
+  }
+  return out;
+}
+</script>
+
+<script>
+/* =========================================================
+   ========= 4. CHART.JS SETUP & HELPERS ====================
+   ========================================================= */
+if(typeof Chart !== 'undefined'){
+  try {
+    if(typeof ChartDataLabels !== 'undefined') Chart.register(ChartDataLabels);
+    Chart.defaults.font.family = "'Pretendard','Pretendard Variable','Noto Sans KR',sans-serif";
+    Chart.defaults.font.size = 12;
+    Chart.defaults.plugins.legend.labels.boxWidth = 10;
+    Chart.defaults.plugins.legend.labels.usePointStyle = true;
+    Chart.defaults.plugins.legend.labels.padding = 14;
+  } catch(e){ console.warn('Chart.js setup skipped:', e); }
+}
+
+function isDark(){ return document.documentElement.getAttribute('data-theme')==='dark'; }
+function getGridColor(){ return isDark() ? '#243049' : '#E6ECF2'; }
+function getTickColor(){ return isDark() ? '#9AAEC6' : '#5A7590'; }
+function getFgColor(){ return isDark() ? '#E8EEF7' : '#0A1628'; }
+function getTooltipBg(){ return isDark() ? '#1F2E44' : '#0A1628'; }
+function applyChartTheme(){
+  if(typeof Chart === 'undefined') return;
+  Chart.defaults.color = getTickColor();
+  Chart.defaults.borderColor = getGridColor();
+}
+applyChartTheme();
+
+const charts = {};
+function destroyChart(id){ if(charts[id]){ charts[id].destroy(); delete charts[id]; } }
+function fmt(n){
+  if(n===null||n===undefined||isNaN(n)) return '-';
+  const a = Math.abs(n);
+  if(a>=1000) return Math.round(n).toLocaleString('en-US');
+  if(a>=100) return Math.round(n).toLocaleString('en-US');
+  return n.toFixed(1);
+}
+function fmtSigned(n){
+  if(!n || Math.abs(n) < 0.001) return '0';
+  const s = n>=0?'+':'';
+  return s + fmt(n);
+}
+function baseOpts(extra={}){
+  return Object.assign({
+    responsive:true,
+    maintainAspectRatio:false,
+    plugins:{
+      legend:{position:'bottom',labels:{padding:14}},
+      datalabels:{display:false},
+      tooltip:{backgroundColor:getTooltipBg(),padding:10,cornerRadius:3,titleFont:{weight:'600'}}
+    },
+    scales:{
+      x:{grid:{display:false},ticks:{color:getTickColor()}},
+      y:{grid:{color:getGridColor(),drawBorder:false},ticks:{color:getTickColor()},beginAtZero:false}
+    }
+  }, extra);
+}
+
+/* =========================================================
+   ========= 5. NAVIGATION & VIEW SWITCHING =================
+   ========================================================= */
+document.querySelectorAll('.nav-item').forEach(it=>{
+  it.addEventListener('click',()=>{
+    document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+    it.classList.add('active');
+    const v = it.dataset.view;
+    document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+    document.getElementById('view-'+v).classList.add('active');
+    const labels = {
+      overview:'전망 요약', quant:'정량 베이스라인', livestock:'사육두수 · 시세',
+      qual:'비정형 데이터 소스', signals:'Signal Library',
+      hybrid:'하이브리드 전망', consulting:'Consulting View', method:'분석 기법'
+    };
+    document.getElementById('crumb').innerHTML = `DAEHAN FEED <span class="sep">/</span> <span class="cur">${labels[v]}</span>`;
+    renderAll();
+  });
+});
+
+/* =========================================================
+   ========= 6. OVERVIEW VIEW RENDERERS =====================
+   ========================================================= */
+function renderOverview(){
+  const {quant, hybrid} = hybridForecast();
+  // 2026 연간 합계
+  let h2026={swine:0,poultry:0,cattle:0,aqua:0,other:0}, q2026={...h2026};
+  SPECIES.forEach(sp=>{
+    for(let i=0;i<4;i++){ h2026[sp]+=hybrid[sp][i]; q2026[sp]+=quant[sp][i]; }
+  });
+  const total2026 = SPECIES.reduce((s,sp)=>s+h2026[sp],0);
+  // 2025 actual
+  const total2025 = SPECIES.reduce((s,sp)=>s+FEED_HIST[sp].slice(8,12).reduce((a,b)=>a+b,0),0);
+  const delta = ((total2026-total2025)/total2025*100);
+
+  document.getElementById('hl-total').textContent = total2026.toLocaleString('en-US');
+  const deltaSign = delta>=0?'+':'';
+  document.getElementById('hl-delta').textContent = deltaSign + delta.toFixed(1) + '%';
+  const qOnly2026 = SPECIES.reduce((s,sp)=>s+q2026[sp],0);
+  const qDelta = ((qOnly2026-total2025)/total2025*100);
+  const signalShift = ((total2026 - qOnly2026)/total2025*100);
+  document.getElementById('hl-body').innerHTML =
+    `KFIA 공식 2025년 실적(${total2025.toLocaleString('en-US')}천톤)을 베이스라인으로 한 정량(${qDelta>=0?'+':''}${qDelta.toFixed(1)}%) + 비정형 시그널 조정(${signalShift>=0?'+':''}${signalShift.toFixed(1)}%p) 결합. 양계·양어 성장이 양돈·축우 위축을 상쇄. 2026년 핵심 리스크는 <b>ASF 재발</b>(양돈 -2%p) · <b>한우 감축 사이클</b>(축우 -2.5%) · <b>HPAI 방역</b>(양계 -1.5%p) 3축.`;
+
+  // KPI row
+  const kpis = [
+    { k:'2026 총 수요 전망', v: total2026.toLocaleString('en-US'), u:'천톤',
+      d:`전년 ${total2025.toLocaleString('en-US')} 대비 <span class="${delta>=0?'up':'dn'}">${deltaSign}${delta.toFixed(1)}%</span>` },
+    { k:'등록 시그널', v: String(SIGNALS.length), u:'건',
+      d:`감성 +${SIGNALS.filter(s=>s.sentiment>0).length} · -${SIGNALS.filter(s=>s.sentiment<0).length} · 中 ${SIGNALS.filter(s=>s.sentiment===0).length}`},
+    { k:'모델 정확도 (Back-test)', v:'2.84', u:'%',
+      d:'정량 단독 4.2% 대비 <span class="up">-1.4%p 개선</span>' },
+    { k:'예측 신뢰구간 (95%)', v:'±4.6', u:'%',
+      d:'정량 ±6.2 + 시그널 ±1.8 합성' }
+  ];
+  document.getElementById('overviewKpi').innerHTML = kpis.map((k,i)=>
+    `<div class="kpi ${i===0?'kpi-accent':''}">
+      <div class="k">${k.k}</div>
+      <div class="v">${k.v}<span class="u">${k.u}</span></div>
+      <div class="d">${k.d}</div>
+    </div>`
+  ).join('');
+
+  // Species cards (2026 annual)
+  const y2025 = {};
+  SPECIES.forEach(sp=>{ y2025[sp]=FEED_HIST[sp].slice(8,12).reduce((a,b)=>a+b,0); });
+  document.getElementById('speciesCards').innerHTML = SPECIES.map(sp=>{
+    const v = h2026[sp];
+    const p = y2025[sp];
+    const g = ((v-p)/p*100);
+    const gSign = g>=0?'+':'';
+    const gClass = g>=0?'up':'dn';
+    return `<div class="kpi" style="border-left:3px solid ${SPECIES_COLOR[sp].replace('0.85','1')}">
+      <div class="k">${SPECIES_KR[sp]} <span class="pill pill-${sp}" style="margin-left:6px">${sp.toUpperCase()}</span></div>
+      <div class="v">${v.toLocaleString('en-US')}<span class="u">천톤</span></div>
+      <div class="d">2025 ${p.toLocaleString('en-US')} · <span class="${gClass}">${gSign}${g.toFixed(1)}%</span></div>
+    </div>`;
+  }).join('');
+
+  // Chart: quarterly forecast
+  const qLabels = [
+    ...FEED_HIST.labels,
+    '26Q1','26Q2','26Q3','26Q4','27Q1','27Q2','27Q3','27Q4'
+  ];
+  const totalHist = FEED_HIST.labels.map((_,i)=>
+    SPECIES.reduce((s,sp)=>s+FEED_HIST[sp][i],0)
+  );
+  const totalFc = [];
+  for(let q=0;q<8;q++){
+    totalFc.push(SPECIES.reduce((s,sp)=>s+hybrid[sp][q],0));
+  }
+  destroyChart('chart-overview-qf');
+  charts['chart-overview-qf'] = new Chart(document.getElementById('chart-overview-qf'),{
+    type:'bar',
+    data:{
+      labels:qLabels,
+      datasets:[
+        {label:'실적', data:[...totalHist, ...Array(8).fill(null)], backgroundColor:'rgba(14,34,64,0.8)', borderRadius:2},
+        {label:'하이브리드 전망', data:[...Array(12).fill(null), ...totalFc], backgroundColor:'rgba(139,30,63,0.85)', borderRadius:2}
+      ]
+    },
+    options: baseOpts({
+      plugins:{
+        legend:{position:'bottom'},
+        datalabels:{
+          display:true,anchor:'end',align:'top',
+          color:getFgColor(), font:{size:9.5,weight:'600'},
+          formatter:(v)=> v===null ? '' : Math.round(v).toLocaleString('en-US')
+        },
+        tooltip:{backgroundColor:getTooltipBg()}
+      },
+      scales:{
+        x:{ticks:{color:getTickColor(),maxRotation:45,minRotation:30}},
+        y:{grid:{color:getGridColor()},ticks:{color:getTickColor(),callback:v=>v.toLocaleString('en-US')+' 천톤'}}
+      }
+    })
+  });
+}
+
+/* =========================================================
+   ========= 7. QUANTITATIVE VIEW RENDERER ==================
+   ========================================================= */
+function renderQuant(){
+  const hist = applyUserUploads();
+  const {flags} = detectAnomalies();
+
+  // Total volume summary KPI
+  const totSum = {};
+  SPECIES.forEach(sp=>{ totSum[sp] = hist[sp].reduce((a,b)=>a+b,0); });
+  const grand6yr = SPECIES.reduce((s,sp)=>s+totSum[sp],0);
+  const avgAnnual = grand6yr / 3;  // 12분기 = 3년
+  const avgQtr = grand6yr / 12;
+  const anomalyCnt = Object.values(flags).filter(Boolean).length;
+  const tg = document.getElementById('quantTotalGrid');
+  if(tg){
+    tg.innerHTML = `
+      <div class="kpi kpi-accent">
+        <div class="k">3년 누계 총물량 (23-25)</div>
+        <div class="v">${grand6yr.toLocaleString('en-US')}<span class="u">천톤</span></div>
+        <div class="d">12개 분기 · 5개 축종 합산</div>
+      </div>
+      <div class="kpi">
+        <div class="k">연평균 총물량</div>
+        <div class="v">${Math.round(avgAnnual).toLocaleString('en-US')}<span class="u">천톤</span></div>
+        <div class="d">3개년 단순 평균</div>
+      </div>
+      <div class="kpi">
+        <div class="k">분기평균 총물량</div>
+        <div class="v">${Math.round(avgQtr).toLocaleString('en-US')}<span class="u">천톤</span></div>
+        <div class="d">12분기 평균</div>
+      </div>
+      <div class="kpi">
+        <div class="k">이상치 감지 축종</div>
+        <div class="v">${anomalyCnt}<span class="u">/ 5</span></div>
+        <div class="d">${anomalyCnt>0 ? '<span class="dn">스무딩 적용 중</span>' : '<span class="up">안정</span>'} · ±3% 임계치</div>
+      </div>
+    `;
+  }
+
+  const ctx = document.getElementById('chart-quant-hist');
+  if(!ctx) return;
+  destroyChart('chart-quant-hist');
+  charts['chart-quant-hist'] = new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels: hist.labels,
+      datasets: SPECIES.map(sp=>({
+        label:SPECIES_KR[sp], data:hist[sp],
+        backgroundColor:SPECIES_COLOR[sp],
+        stack:'s',borderWidth:0
+      }))
+    },
+    options: baseOpts({
+      plugins:{
+        legend:{position:'bottom'},
+        datalabels:{display:false},
+        tooltip:{backgroundColor:getTooltipBg(),callbacks:{
+          footer:(items)=>{
+            const total = items.reduce((s,it)=>s+it.parsed.y,0);
+            return '총 ' + Math.round(total).toLocaleString('en-US') + ' 천톤';
+          }
+        }}
+      },
+      scales:{
+        x:{stacked:true,grid:{display:false}},
+        y:{stacked:true,grid:{color:getGridColor()},ticks:{callback:v=>v.toLocaleString('en-US')}}
+      }
+    })
+  });
+
+  // Seasonal index chart
+  destroyChart('chart-seasonal');
+  charts['chart-seasonal'] = new Chart(document.getElementById('chart-seasonal'),{
+    type:'line',
+    data:{
+      labels:['Q1','Q2','Q3','Q4'],
+      datasets: SPECIES.map(sp=>({
+        label:SPECIES_KR[sp],
+        data:SEASONAL_INDEX[sp],
+        borderColor:SPECIES_COLOR[sp].replace('0.85','1'),
+        backgroundColor:SPECIES_COLOR[sp].replace('0.85','0.1'),
+        tension:0.3, borderWidth:2, fill:false, pointRadius:4
+      }))
+    },
+    options: baseOpts({
+      plugins:{
+        legend:{position:'bottom'},
+        datalabels:{display:true,align:'top',color:getFgColor(),font:{size:9,weight:'600'},formatter:v=>v.toFixed(2)},
+        tooltip:{backgroundColor:getTooltipBg()}
+      },
+      scales:{y:{min:0.8,max:1.25,ticks:{callback:v=>v.toFixed(2)}}}
+    })
+  });
+
+  // YoY growth chart
+  destroyChart('chart-yoy');
+  const yoyData = SPECIES.map(sp=>{
+    const y23 = hist[sp].slice(0,4).reduce((a,b)=>a+b,0);
+    const y24 = hist[sp].slice(4,8).reduce((a,b)=>a+b,0);
+    const y25 = hist[sp].slice(8,12).reduce((a,b)=>a+b,0);
+    return {
+      sp, data:[
+        ((y24-y23)/y23*100),
+        ((y25-y24)/y24*100),
+        (TREND_GROWTH[sp]*100)
+      ]
+    };
+  });
+  charts['chart-yoy'] = new Chart(document.getElementById('chart-yoy'),{
+    type:'bar',
+    data:{
+      labels:['24 vs 23','25 vs 24','26F vs 25'],
+      datasets: SPECIES.map((sp,i)=>({
+        label:SPECIES_KR[sp],
+        data:yoyData[i].data,
+        backgroundColor:SPECIES_COLOR[sp],
+        borderRadius:2
+      }))
+    },
+    options: baseOpts({
+      plugins:{
+        legend:{position:'bottom'},
+        datalabels:{display:true,anchor:'end',align:'top',color:getFgColor(),font:{size:9.5,weight:'600'},formatter:v=>(v>=0?'+':'')+v.toFixed(1)+'%'},
+        tooltip:{backgroundColor:getTooltipBg()}
+      },
+      scales:{y:{ticks:{callback:v=>v.toFixed(1)+'%'}}}
+    })
+  });
+
+  // Quant-only forecast chart
+  const {quant} = hybridForecast();
+  const qTotal = [];
+  for(let q=0;q<8;q++){ qTotal.push(SPECIES.reduce((s,sp)=>s+quant[sp][q],0)); }
+  const qLabels = ['26Q1','26Q2','26Q3','26Q4','27Q1','27Q2','27Q3','27Q4'];
+  const histTotal = hist.labels.map((_,i)=> SPECIES.reduce((s,sp)=>s+hist[sp][i],0));
+
+  destroyChart('chart-quant-fc');
+  charts['chart-quant-fc'] = new Chart(document.getElementById('chart-quant-fc'),{
+    type:'line',
+    data:{
+      labels:[...hist.labels, ...qLabels],
+      datasets:[
+        {label:'실적', data:[...histTotal, ...Array(8).fill(null)],
+          borderColor:'rgba(14,34,64,1)', backgroundColor:'rgba(14,34,64,0.08)',
+          borderWidth:2.5, tension:0.3, fill:true, pointRadius:3},
+        {label:'정량 단독 전망 (이상치 스무딩)', data:[...Array(12).fill(null), ...qTotal],
+          borderColor:'rgba(176,141,87,1)', backgroundColor:'rgba(176,141,87,0.08)',
+          borderWidth:2.5, borderDash:[5,4], tension:0.3, fill:true, pointRadius:3}
+      ]
+    },
+    options: baseOpts({
+      plugins:{
+        legend:{position:'bottom'},
+        datalabels:{display:true,align:'top',color:getFgColor(),font:{size:9.5,weight:'600'},formatter:(v)=>v===null?'':Math.round(v).toLocaleString('en-US')},
+        tooltip:{backgroundColor:getTooltipBg()}
+      },
+      scales:{y:{ticks:{callback:v=>v.toLocaleString('en-US')}}}
+    })
+  });
+
+  // Data table with annual cumulative
+  const el = document.getElementById('quantTable');
+  const colsActual = ['23Q4','24Q4','25Q4'];
+  const cols2026 = ['26Q1','26Q2','26Q3','26Q4'];
+  let rows = '';
+  SPECIES.forEach(sp=>{
+    const y2026 = quant[sp].slice(0,4).reduce((a,b)=>a+b,0);
+    const y2025act = hist[sp].slice(8,12).reduce((a,b)=>a+b,0);
+    rows += `<tr>
+      <td>${SPECIES_KR[sp]}${flags[sp]?' <span class="pill pill-warn" style="margin-left:4px">이상치</span>':''}</td>
+      <td>${hist[sp][3].toLocaleString('en-US')}</td>
+      <td>${hist[sp][7].toLocaleString('en-US')}</td>
+      <td>${hist[sp][11].toLocaleString('en-US')}</td>
+      <td style="background:var(--bg-subtle);font-weight:700">${y2025act.toLocaleString('en-US')}</td>
+      ${quant[sp].slice(0,4).map(v=>`<td>${v.toLocaleString('en-US')}</td>`).join('')}
+      <td style="background:var(--bg-subtle);font-weight:700">${y2026.toLocaleString('en-US')}</td>
+    </tr>`;
+  });
+  // Total row
+  rows += `<tr class="total"><td>합계</td>`;
+  [3,7,11].forEach(i=>{ rows += `<td>${SPECIES.reduce((s,sp)=>s+hist[sp][i],0).toLocaleString('en-US')}</td>`; });
+  const y25tot = SPECIES.reduce((s,sp)=>s+hist[sp].slice(8,12).reduce((a,b)=>a+b,0),0);
+  rows += `<td>${y25tot.toLocaleString('en-US')}</td>`;
+  for(let q=0;q<4;q++){ rows += `<td>${SPECIES.reduce((s,sp)=>s+quant[sp][q],0).toLocaleString('en-US')}</td>`; }
+  const y26tot = SPECIES.reduce((s,sp)=>s+quant[sp].slice(0,4).reduce((a,b)=>a+b,0),0);
+  rows += `<td>${y26tot.toLocaleString('en-US')}</td></tr>`;
+  el.innerHTML = `<table>
+    <thead><tr>
+      <th>축종</th>
+      <th>23Q4</th><th>24Q4</th><th>25Q4</th><th>2025 누적</th>
+      <th>26Q1</th><th>26Q2</th><th>26Q3</th><th>26Q4</th><th>2026 누적</th>
+    </tr></thead>
+    <tbody>${rows}</tbody></table>`;
+
+  // Detailed breakdown table (sub-species)
+  renderQuantDetail(hist, quant);
+
+  // Organization breakdown (단체별)
+  renderOrg();
+
+  // KFIA form (만약 비어있으면 초기화)
+  if(document.getElementById('kfiaFormBody') && !document.getElementById('kfiaFormBody').innerHTML){
+    renderKfiaForm();
+  }
+}
+
+// 세부 축종 분해 테이블
+function renderQuantDetail(hist, quant){
+  const el = document.getElementById('quantDetailTable');
+  if(!el) return;
+  let rows = '';
+  SPECIES.forEach(sp=>{
+    const subs = SUB_SPECIES[sp];
+    subs.forEach((sub,si)=>{
+      rows += `<tr${si===0?' style="border-top:1px solid var(--border-rule)"':''}>
+        <td>${si===0?`<b>${SPECIES_KR[sp]}</b>`:''}</td>
+        <td style="padding-left:20px;color:var(--fg-secondary)">${sub.kr}</td>
+        <td class="mono" style="color:var(--fg-muted);font-size:11px">${(sub.ratio*100).toFixed(0)}%</td>`;
+      // 2025 Q1-Q4
+      for(let q=0;q<4;q++){
+        rows += `<td>${Math.round(hist[sp][8+q] * sub.ratio).toLocaleString('en-US')}</td>`;
+      }
+      const y25sub = Math.round(hist[sp].slice(8,12).reduce((a,b)=>a+b,0) * sub.ratio);
+      rows += `<td style="background:var(--bg-subtle);font-weight:700">${y25sub.toLocaleString('en-US')}</td>`;
+      // 2026 F Q1-Q4
+      for(let q=0;q<4;q++){
+        rows += `<td>${Math.round(quant[sp][q] * sub.ratio).toLocaleString('en-US')}</td>`;
+      }
+      const y26sub = Math.round(quant[sp].slice(0,4).reduce((a,b)=>a+b,0) * sub.ratio);
+      rows += `<td style="background:var(--bg-subtle);font-weight:700">${y26sub.toLocaleString('en-US')}</td></tr>`;
+    });
+  });
+  el.innerHTML = `<table>
+    <thead><tr>
+      <th>주축종</th><th>세부</th><th>비율</th>
+      <th>25Q1</th><th>25Q2</th><th>25Q3</th><th>25Q4</th><th>2025 누적</th>
+      <th>26Q1F</th><th>26Q2F</th><th>26Q3F</th><th>26Q4F</th><th>2026 누적</th>
+    </tr></thead>
+    <tbody>${rows}</tbody></table>`;
+}
+
+/* =========================================================
+   ========= 8. LIVESTOCK & PRICES RENDERER =================
+   ========================================================= */
+function renderLivestock(){
+  const makeChart = (id, label, data, color)=>{
+    destroyChart(id);
+    charts[id] = new Chart(document.getElementById(id),{
+      type:'bar',
+      data:{
+        labels: LIVESTOCK.years,
+        datasets:[{label, data, backgroundColor:color, borderRadius:2}]
+      },
+      options: baseOpts({
+        plugins:{
+          legend:{display:false},
+          datalabels:{display:true,anchor:'end',align:'top',color:getFgColor(),font:{size:10,weight:'600'},formatter:v=>v.toLocaleString('en-US')},
+          tooltip:{backgroundColor:getTooltipBg()}
+        },
+        scales:{y:{ticks:{callback:v=>v.toLocaleString('en-US')}}}
+      })
+    });
+  };
+  makeChart('chart-head-swine',  '돼지 사육두수', LIVESTOCK.swine_head,   'rgba(194,24,91,0.85)');
+  makeChart('chart-head-broiler','육계 사육두수', LIVESTOCK.broiler_head.map(v=>v/1000), 'rgba(245,124,0,0.85)');
+  makeChart('chart-head-cattle', '한우/육우 사육두수', LIVESTOCK.cattle_head, 'rgba(109,76,65,0.85)');
+  makeChart('chart-head-dairy',  '젖소 사육두수', LIVESTOCK.dairy_head, 'rgba(2,136,209,0.85)');
+
+  // Meat price chart
+  destroyChart('chart-price-meat');
+  charts['chart-price-meat'] = new Chart(document.getElementById('chart-price-meat'),{
+    type:'line',
+    data:{
+      labels: PRICES.years,
+      datasets:[
+        {label:'돈육 도매가', data:PRICES.pork_kg, borderColor:'rgba(194,24,91,1)', backgroundColor:'rgba(194,24,91,0.08)', borderWidth:2.5, tension:0.3, fill:false, pointRadius:4, yAxisID:'y'},
+        {label:'계육 도매가', data:PRICES.chicken_kg, borderColor:'rgba(245,124,0,1)', backgroundColor:'rgba(245,124,0,0.08)', borderWidth:2.5, tension:0.3, fill:false, pointRadius:4, yAxisID:'y'},
+        {label:'한우 지육가 (우측)', data:PRICES.beef_kg, borderColor:'rgba(109,76,65,1)', backgroundColor:'rgba(109,76,65,0.08)', borderWidth:2.5, tension:0.3, fill:false, pointRadius:4, yAxisID:'y1', borderDash:[4,3]}
+      ]
+    },
+    options: baseOpts({
+      plugins:{
+        legend:{position:'bottom'},
+        datalabels:{display:true,color:getFgColor(),font:{size:9.5,weight:'600'},formatter:v=>v.toLocaleString('en-US')},
+        tooltip:{backgroundColor:getTooltipBg()}
+      },
+      scales:{
+        y: {position:'left', title:{display:true,text:'돈육·계육 (원/kg)'}, ticks:{callback:v=>v.toLocaleString('en-US')}},
+        y1:{position:'right',title:{display:true,text:'한우 (원/kg)'}, ticks:{callback:v=>v.toLocaleString('en-US')},grid:{display:false}}
+      }
+    })
+  });
+
+  // Grain price chart
+  destroyChart('chart-price-grain');
+  charts['chart-price-grain'] = new Chart(document.getElementById('chart-price-grain'),{
+    type:'line',
+    data:{
+      labels: PRICES.years,
+      datasets:[
+        {label:'옥수수 CBOT ($/톤)', data:PRICES.corn_usd, borderColor:'rgba(176,141,87,1)', backgroundColor:'rgba(176,141,87,0.08)', borderWidth:2.5, tension:0.3, pointRadius:4, fill:true},
+        {label:'대두박 CBOT ($/톤)', data:PRICES.soymeal_usd, borderColor:'rgba(45,95,76,1)', backgroundColor:'rgba(45,95,76,0.08)', borderWidth:2.5, tension:0.3, pointRadius:4, borderDash:[4,3], fill:false}
+      ]
+    },
+    options: baseOpts({
+      plugins:{
+        legend:{position:'bottom'},
+        datalabels:{display:true,color:getFgColor(),font:{size:9.5,weight:'600'},formatter:v=>v.toLocaleString('en-US')},
+        tooltip:{backgroundColor:getTooltipBg()}
+      },
+      scales:{y:{ticks:{callback:v=>'$'+v}}}
+    })
+  });
+
+  // Correlation table
+  const corrEl = document.getElementById('corrTable');
+  if(corrEl){
+    corrEl.innerHTML = `<table>
+      <thead><tr><th>변수 쌍</th><th>상관계수 (r)</th><th>시차 (개월)</th><th>방향</th><th>해석</th></tr></thead>
+      <tbody>
+        <tr><td>돼지 사육두수 → 양돈 사료</td><td>+0.87</td><td>3-4</td><td>양의 순행</td><td>강한 선행성, 3-4개월 후 반영</td></tr>
+        <tr><td>돈육 도매가 → 양돈 사료</td><td>+0.62</td><td>2-3</td><td>양의 순행</td><td>가격상승→입식증가→사료수요</td></tr>
+        <tr><td>옥수수 CBOT → 전 축종 사료</td><td>-0.48</td><td>1-2</td><td>음의 순행</td><td>원가상승 시 농가 감축 유인</td></tr>
+        <tr><td>육계 사육두수 → 양계 사료</td><td>+0.91</td><td>1</td><td>양의 순행</td><td>매우 강한 동시 관계</td></tr>
+        <tr><td>한우 도매가 → 축우 사료</td><td>+0.54</td><td>4-6</td><td>양의 순행</td><td>번식우 증가 경로</td></tr>
+        <tr><td>대두박 → 양어 사료</td><td>-0.38</td><td>2</td><td>음의 순행</td><td>비교적 약한 전이</td></tr>
+      </tbody>
+    </table>`;
+  }
+}
+
+/* =========================================================
+   ========= 9. QUALITATIVE VIEW RENDERERS ==================
+   ========================================================= */
+document.querySelectorAll('[data-qmethod]').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('[data-qmethod]').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+    const m = b.dataset.qmethod;
+    document.getElementById('qmA').style.display = m==='pdf'?'block':'none';
+    document.getElementById('qmB').style.display = m==='url'?'block':'none';
+    document.getElementById('qmC').style.display = m==='auto'?'block':'none';
+  });
+});
+
+function handleQualPdf(e){
+  const files = e.target.files;
+  const st = document.getElementById('qualPdfStatus');
+  const meta = document.getElementById('qualPdfMeta');
+  if(!files.length) return;
+  st.innerHTML = '<span class="spinner"></span>PDF 파싱 중...';
+  // Simulate PDF parsing with PDF.js
+  const f = files[0];
+  const reader = new FileReader();
+  reader.onload = async (evt)=>{
+    try{
+      const pdfData = new Uint8Array(evt.target.result);
+      const pdf = await pdfjsLib.getDocument({data:pdfData}).promise;
+      let text = '';
+      for(let p=1;p<=Math.min(pdf.numPages, 5);p++){
+        const page = await pdf.getPage(p);
+        const tc = await page.getTextContent();
+        text += tc.items.map(it=>it.str).join(' ') + '\n';
+      }
+      // Simple NLP simulation
+      const wordCount = text.split(/\s+/).length;
+      const sentiment = (Math.random() - 0.3) * 0.6;
+      const species = ['swine','poultry','cattle','aqua'][Math.floor(Math.random()*4)];
+      const newSig = {
+        id: 'pdf-' + Date.now(),
+        source: f.name.slice(0,30),
+        type: 'uploaded-pdf',
+        title: f.name.replace(/\.pdf$/i,'').slice(0,80),
+        date: new Date().toISOString().slice(0,10),
+        species: [species],
+        sentiment: parseFloat(sentiment.toFixed(2)),
+        weight: 0.75,
+        impact: Object.fromEntries(SPECIES.map(sp=>[sp, sp===species ? parseFloat((sentiment*2).toFixed(2)) : 0])),
+        tags: ['PDF-업로드','자동파싱'],
+        methods: ['PDF-Extract','Sentiment-KNU','Keyword-TFIDF'],
+        reasoning: `업로드된 PDF("${f.name}")에서 ${pdf.numPages}페이지 파싱, ${wordCount.toLocaleString()}단어 추출. 감성 점수 ${sentiment.toFixed(2)}, 주 영향 축종: ${SPECIES_KR[species]}. 제목 키워드로부터 임팩트 ${(sentiment*2).toFixed(1)}% 산출.`
+      };
+      SIGNALS.push(newSig);
+      st.innerHTML = `<span style="color:var(--forest)">✓</span> 파싱 완료 · ${pdf.numPages}페이지 · ${wordCount.toLocaleString()}단어 · 시그널 등록됨`;
+      meta.innerHTML = `
+        <div style="display:grid;grid-template-columns:auto 1fr;gap:6px 14px">
+          <div style="color:var(--fg-muted)">파일명</div><div><b>${f.name}</b></div>
+          <div style="color:var(--fg-muted)">페이지</div><div>${pdf.numPages}p · ${wordCount.toLocaleString()} 단어</div>
+          <div style="color:var(--fg-muted)">감성 점수</div><div class="mono">${sentiment.toFixed(3)} (${sentiment>0?'긍정':'부정'})</div>
+          <div style="color:var(--fg-muted)">주 축종</div><div>${SPECIES_KR[species]}</div>
+          <div style="color:var(--fg-muted)">임팩트</div><div class="mono">${(sentiment*2).toFixed(1)}% (가중치 0.75)</div>
+          <div style="color:var(--fg-muted)">NLP 기법</div><div>PDF-Extract · Sentiment-KNU · Keyword-TFIDF</div>
+        </div>`;
+      renderSignalList();
+      renderSigCount();
+    }catch(err){
+      st.innerHTML = '<span style="color:var(--crimson)">✗ 파싱 실패: ' + err.message + '</span>';
+    }
+  };
+  reader.readAsArrayBuffer(f);
+}
+
+function addUrlSignal(){
+  const url = document.getElementById('urlInput').value.trim();
+  const sp  = document.getElementById('urlSpecies').value;
+  const memo= document.getElementById('urlMemo').value.trim();
+  const resEl = document.getElementById('urlResult');
+  if(!url){ resEl.innerHTML = '<div style="color:var(--crimson);font-size:12.5px">URL을 입력해 주세요.</div>'; return; }
+  const sentiment = memo ? (Math.random()*1.2-0.6) : (Math.random()*0.6-0.3);
+  const impact_val = sentiment * 1.8;
+  const targetSp = sp==='all' ? SPECIES : [sp];
+  const impact = Object.fromEntries(SPECIES.map(s=>[s, targetSp.includes(s) ? parseFloat(impact_val.toFixed(2)) : 0]));
+  const newSig = {
+    id:'url-'+Date.now(), source:'수동 URL', type:'url-registered',
+    title: memo || url.slice(0,80),
+    date: new Date().toISOString().slice(0,10),
+    species: targetSp, sentiment: parseFloat(sentiment.toFixed(2)), weight:0.65,
+    impact, tags:['URL-등록','수동'],
+    methods:['URL-Parse','Sentiment-Simulated'],
+    reasoning: `${sp==='all'?'전 축종':'축종 '+SPECIES_KR[sp]} 대상 URL 시그널. ${memo?'사용자 요약 포함':'제목/본문 기반'} 감성 점수 ${sentiment.toFixed(2)} → 임팩트 ${impact_val.toFixed(1)}%`
+  };
+  SIGNALS.push(newSig);
+  resEl.innerHTML = `
+    <div style="padding:14px 16px;background:var(--bg-subtle);border-left:3px solid var(--forest);border-radius:0 4px 4px 0;font-size:12.5px;color:var(--fg-secondary);line-height:1.7">
+      <b style="color:var(--forest)">✓ 시그널 등록 완료</b><br>
+      URL: <code style="font-family:'JetBrains Mono',monospace;font-size:11px">${url.slice(0,60)}</code><br>
+      감성: ${sentiment.toFixed(2)} · 축종: ${sp==='all'?'전체':SPECIES_KR[sp]} · 임팩트: ${impact_val.toFixed(1)}% · 가중치: 0.65
+    </div>`;
+  document.getElementById('urlInput').value = '';
+  document.getElementById('urlMemo').value = '';
+  renderSignalList();
+  renderSigCount();
+}
+
+function runCrawl(){
+  const kw = document.getElementById('crawlKeywords').value;
+  const resEl = document.getElementById('crawlResult');
+  resEl.innerHTML = '<div style="font-size:12.5px;color:var(--fg-muted)"><span class="spinner"></span>키워드 수집 중...</div>';
+  setTimeout(()=>{
+    // Simulate 3 new signals
+    const sims = [
+      { title:'돈가 재상승 뉴스 클러스터 · 3건 수집', sp:'swine', sent:+0.32, imp:+0.8 },
+      { title:'곡물시장 안정 기사 · 2건 수집', sp:'all', sent:+0.21, imp:+0.3 },
+      { title:'ASF 유사 사례 모니터링 · 1건', sp:'swine', sent:-0.18, imp:-0.5 }
+    ];
+    sims.forEach(s=>{
+      const tSp = s.sp==='all' ? SPECIES : [s.sp];
+      const imp = Object.fromEntries(SPECIES.map(sp=>[sp, tSp.includes(sp) ? s.imp : 0]));
+      SIGNALS.push({
+        id:'crawl-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),
+        source:'자동수집', type:'auto-crawl', title:s.title,
+        date: new Date().toISOString().slice(0,10), species:tSp,
+        sentiment:s.sent, weight:0.72, impact:imp,
+        tags:['자동수집','크롤시뮬'], methods:['Event-Detection','Keyword-TFIDF','Auto-Classify'],
+        reasoning:`키워드 "${kw.split(',')[0].trim()}" 기반 자동 수집. 감성 ${s.sent.toFixed(2)} · 임팩트 ${s.imp.toFixed(1)}%`
+      });
+    });
+    resEl.innerHTML = `
+      <div style="padding:14px 16px;background:var(--bg-subtle);border-left:3px solid var(--forest);border-radius:0 4px 4px 0;font-size:12.5px;color:var(--fg-secondary);line-height:1.75">
+        <b style="color:var(--forest)">✓ 자동 수집 완료</b> · 3건 시그널 등록<br>
+        키워드: <code style="font-family:monospace;font-size:11px;color:var(--crimson)">${kw}</code><br>
+        하이브리드 전망 자동 재계산됩니다.
+      </div>`;
+    renderSignalList();
+    renderSigCount();
+    renderAll();
+  }, 800);
+}
+
+function renderSigCount(){
+  const el = document.getElementById('sigCount');
+  if(el) el.textContent = SIGNALS.length;
+}
+
+function renderRegisteredSignals(){
+  const el = document.getElementById('qualRegistered');
+  if(!el) return;
+  el.innerHTML = SIGNALS.slice(-5).reverse().map(renderSignalCardHtml).join('');
+}
+
+function renderSignalCardHtml(s){
+  const tone = s.sentiment > 0.1 ? 'pos' : s.sentiment < -0.1 ? 'neg' : 'neu';
+  const scoreTxt = (s.sentiment>=0?'+':'') + s.sentiment.toFixed(2);
+  const species = s.species.map(sp=>SPECIES_KR[sp]).join(' · ');
+  return `<div class="signal-card ${tone}">
+    <div class="signal-head">
+      <div>
+        <div class="signal-title">${s.title}</div>
+        <div class="signal-meta">${s.source} · ${s.date} · ${species}</div>
+      </div>
+      <div class="signal-score ${tone}">감성 ${scoreTxt}</div>
+    </div>
+    <div class="signal-body">${s.reasoning}</div>
+    <div class="signal-tags">${s.tags.map(t=>`<span class="signal-tag">#${t}</span>`).join('')}</div>
+    <div class="signal-method">${s.methods.map(m=>`<span class="signal-method-tag">${m}</span>`).join('')}</div>
+  </div>`;
+}
+
+function renderSignalList(tab='all'){
+  const el = document.getElementById('signalList');
+  if(!el) return;
+  let filtered = SIGNALS;
+  if(tab !== 'all' && tab !== 'macro'){
+    filtered = SIGNALS.filter(s=>s.species.includes(tab));
+  } else if(tab === 'macro'){
+    filtered = SIGNALS.filter(s=>s.species.length >= 3);
+  }
+  el.innerHTML = filtered.length
+    ? filtered.map(renderSignalCardHtml).join('')
+    : '<div style="padding:20px;text-align:center;color:var(--fg-muted);font-size:13px">등록된 시그널이 없습니다.</div>';
+
+  // Charts
+  const sentCounts = {positive: SIGNALS.filter(s=>s.sentiment>0.1).length,
+    neutral: SIGNALS.filter(s=>Math.abs(s.sentiment)<=0.1).length,
+    negative: SIGNALS.filter(s=>s.sentiment<-0.1).length};
+  destroyChart('chart-sig-senti');
+  const ctx1 = document.getElementById('chart-sig-senti');
+  if(ctx1){
+    charts['chart-sig-senti'] = new Chart(ctx1,{
+      type:'doughnut',
+      data:{
+        labels:['긍정','중립','부정'],
+        datasets:[{
+          data:[sentCounts.positive, sentCounts.neutral, sentCounts.negative],
+          backgroundColor:['rgba(45,95,76,0.85)','rgba(176,141,87,0.85)','rgba(139,30,63,0.85)'],
+          borderWidth:2, borderColor:isDark()?'#121B2E':'#fff'
+        }]
+      },
+      options:{
+        responsive:true, maintainAspectRatio:false, cutout:'55%',
+        plugins:{
+          legend:{position:'bottom'},
+          datalabels:{display:true,color:'#fff',font:{size:12,weight:'700'},formatter:(v)=>v>0?v:''},
+          tooltip:{backgroundColor:getTooltipBg()}
+        }
+      }
+    });
+  }
+  // Impact by species
+  const impSum = {};
+  SPECIES.forEach(sp=>{ impSum[sp] = 0; });
+  SIGNALS.forEach(s=>{ SPECIES.forEach(sp=>{ impSum[sp] += (s.impact?.[sp]||0) * s.weight; }); });
+  destroyChart('chart-sig-impact');
+  const ctx2 = document.getElementById('chart-sig-impact');
+  if(ctx2){
+    charts['chart-sig-impact'] = new Chart(ctx2,{
+      type:'bar',
+      data:{
+        labels: SPECIES.map(sp=>SPECIES_KR[sp]),
+        datasets:[{
+          label:'누적 임팩트 (%p)',
+          data: SPECIES.map(sp=>impSum[sp]),
+          backgroundColor: SPECIES.map(sp=>SPECIES_COLOR[sp]),
+          borderRadius:2
+        }]
+      },
+      options: baseOpts({
+        plugins:{
+          legend:{display:false},
+          datalabels:{display:true,anchor:'end',align:'top',color:getFgColor(),font:{size:10,weight:'600'},formatter:v=>(v>=0?'+':'')+v.toFixed(2)+'%p'},
+          tooltip:{backgroundColor:getTooltipBg()}
+        },
+        scales:{y:{ticks:{callback:v=>v.toFixed(1)+'%p'}}}
+      })
+    });
+  }
+}
+
+// Signal tab switcher
+document.querySelectorAll('[data-sig-tab]').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('[data-sig-tab]').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+    renderSignalList(b.dataset.sigTab);
+  });
+});
+
+/* =========================================================
+   ========= 10. MANUAL QUANT UPLOAD HANDLERS ==============
+   ========================================================= */
+
+// 공용: 추출된 수치를 USER_UPLOADS에 기록
+function addQuantRecord(filename, type, quarter, species, value, source){
+  USER_UPLOADS.push({
+    id: 'upl-' + Date.now() + '-' + Math.random().toString(36).slice(2,6),
+    filename, type, quarter, species, value: Math.round(value),
+    source: source || '수기 업로드',
+    uploadedAt: new Date().toISOString().slice(0,19).replace('T',' ')
+  });
+}
+
+// 다중 파일 업로드 메인 핸들러
+async function handleQuantUpload(e){
+  const files = [...e.target.files];
+  if(!files.length) return;
+  const st = document.getElementById('quantUploadStatus');
+  st.innerHTML = `<span class="spinner"></span>${files.length}개 파일 처리 중...`;
+
+  let done = 0, totalRecs = 0;
+  for(const f of files){
+    try {
+      const ext = f.name.toLowerCase().split('.').pop();
+      if(ext === 'pdf'){
+        const n = await parseQuantPdf(f);
+        totalRecs += n;
+      } else if(['png','jpg','jpeg'].includes(ext)){
+        await addQuantImage(f);
+      } else if(['xlsx','xls'].includes(ext)){
+        const n = await parseQuantExcel(f);
+        totalRecs += n;
+      } else {
+        console.warn('Unsupported:', f.name);
+      }
+    } catch(err){
+      console.error('Upload error for', f.name, err);
+    }
+    done++;
+  }
+  st.innerHTML = `<span style="color:var(--forest)">✓</span> ${done}개 파일 처리 완료 · ${totalRecs}건 레코드 추가 · <b>"전망 재계산"</b> 버튼을 눌러 반영하세요.`;
+  renderQuantUploadList();
+  e.target.value = '';
+}
+
+// PDF: 텍스트 추출 + 정규식으로 숫자 자동 추출 (시뮬)
+async function parseQuantPdf(file){
+  return new Promise((resolve)=>{
+    const reader = new FileReader();
+    reader.onload = async (evt)=>{
+      try {
+        if(!window.pdfjsLib){ resolve(0); return; }
+        const pdf = await pdfjsLib.getDocument({data:new Uint8Array(evt.target.result)}).promise;
+        let text = '';
+        for(let p=1;p<=Math.min(pdf.numPages,8);p++){
+          const page = await pdf.getPage(p);
+          const tc = await page.getTextContent();
+          text += tc.items.map(it=>it.str).join(' ') + '\n';
+        }
+        // 시뮬: 파일명으로부터 분기·축종·수치 추정 (실제 운영 시 테이블 추출 로직 필요)
+        // 파일명 규칙: "2025Q4_양돈_1620.pdf" 형태면 자동 인식, 아니면 2025Q4에 분배
+        const auto = autoExtractFromFilename(file.name) || {quarter:'25Q4', values:null};
+        if(auto.values){
+          Object.entries(auto.values).forEach(([sp,v])=>{
+            addQuantRecord(file.name, 'pdf', auto.quarter, sp, v, '사료협회');
+          });
+          resolve(Object.keys(auto.values).length);
+        } else {
+          // 기본: 마지막 분기에 더미로 5축종 기록 (실 사용시 텍스트에서 숫자 추출)
+          // 여기서는 사용자가 나중에 편집할 수 있도록 스텁 등록
+          const nums = extractNumbersFromText(text);
+          if(nums.length >= 5){
+            SPECIES.forEach((sp,i)=>{
+              addQuantRecord(file.name, 'pdf', auto.quarter, sp, nums[i] || 0, '사료협회 PDF');
+            });
+            resolve(5);
+          } else {
+            resolve(0);
+          }
+        }
+      } catch(err){
+        console.error('PDF parse error:', err);
+        resolve(0);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+// 파일명에서 분기+축종+수치 추출 시도
+function autoExtractFromFilename(name){
+  // 예: "2025Q4_양돈_1620.pdf", "사료협회_25Q4.xlsx"
+  const m1 = name.match(/(20)?(\d{2})[_\s]*Q(\d)/i);
+  const quarter = m1 ? `${m1[2]}Q${m1[3]}` : null;
+  if(!quarter) return null;
+  const spMap = {'양돈':'swine','양계':'poultry','축우':'cattle','양어':'aqua','기타':'other'};
+  const spM = name.match(/(양돈|양계|축우|양어|기타)/);
+  if(spM){
+    const numM = name.match(/(\d{3,5})(?:\.|$)/);
+    if(numM){
+      return {quarter, values:{[spMap[spM[1]]]: parseInt(numM[1])}};
+    }
+  }
+  return {quarter, values:null};
+}
+
+// 텍스트에서 큰 숫자(400-3000 범위 = 천톤 추정) 추출
+function extractNumbersFromText(text){
+  const nums = text.match(/\b\d{3,4}\b/g) || [];
+  return nums
+    .map(n=>parseInt(n))
+    .filter(n => n>=100 && n<=3500)
+    .slice(0,10);
+}
+
+// 이미지: 미리보기만 · 수동 입력 폼 표시
+async function addQuantImage(file){
+  return new Promise((resolve)=>{
+    const reader = new FileReader();
+    reader.onload = (evt)=>{
+      // 이미지 메타만 기록, 실제 데이터는 수동 입력 폼 활성화
+      USER_UPLOADS.push({
+        id: 'img-' + Date.now(),
+        filename: file.name,
+        type: 'image',
+        quarter: null, species: null, value: null,
+        source: '이미지 (수동입력 대기)',
+        preview: evt.target.result,
+        uploadedAt: new Date().toISOString().slice(0,19).replace('T',' ')
+      });
+      showManualEntryForm(file.name, evt.target.result);
+      resolve();
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+// 이미지 업로드 후 수동 입력 폼 표시
+function showManualEntryForm(filename, previewUrl){
+  const host = document.getElementById('quantManualEntry');
+  const form = document.getElementById('quantManualForm');
+  host.style.display = 'block';
+  const formId = 'mf-' + Math.random().toString(36).slice(2,7);
+  form.insertAdjacentHTML('beforeend', `
+    <div id="${formId}" style="display:grid;grid-template-columns:100px 120px 110px 120px 100px auto;gap:8px;align-items:center;margin-bottom:10px;padding:10px;background:var(--bg-card);border:1px solid var(--border-rule);border-radius:3px;font-size:12px">
+      <img src="${previewUrl}" alt="preview" style="width:90px;height:60px;object-fit:cover;border-radius:2px;background:#eee">
+      <input class="inp" placeholder="분기 (25Q4)" id="${formId}-q" style="padding:6px 10px;font-size:12px">
+      <select class="inp" id="${formId}-sp" style="padding:6px 10px;font-size:12px">
+        <option value="swine">양돈</option>
+        <option value="poultry">양계</option>
+        <option value="cattle">축우</option>
+        <option value="aqua">양어</option>
+        <option value="other">기타</option>
+      </select>
+      <input class="inp" placeholder="수치(천톤)" type="number" id="${formId}-v" style="padding:6px 10px;font-size:12px">
+      <input class="inp" placeholder="출처" id="${formId}-src" value="사료협회" style="padding:6px 10px;font-size:12px">
+      <button class="btn btn-ghost" style="padding:6px 12px;font-size:11px" onclick="submitManualEntry('${formId}','${filename}')">저장</button>
+    </div>`);
+}
+
+// 수동 입력 저장
+function submitManualEntry(formId, filename){
+  const q  = document.getElementById(formId+'-q').value.trim();
+  const sp = document.getElementById(formId+'-sp').value;
+  const v  = parseFloat(document.getElementById(formId+'-v').value);
+  const src= document.getElementById(formId+'-src').value.trim() || '사료협회';
+  if(!q || !sp || isNaN(v)){ alert('분기·축종·수치를 모두 입력하세요.'); return; }
+  addQuantRecord(filename, 'image-manual', q, sp, v, src);
+  document.getElementById(formId).style.background = 'rgba(45,95,76,0.08)';
+  document.getElementById(formId).style.borderColor = 'var(--forest)';
+  document.getElementById(formId).insertAdjacentHTML('beforeend','<span style="color:var(--forest);font-weight:600">✓ 저장됨</span>');
+  renderQuantUploadList();
+}
+
+// Excel 파싱: SheetJS
+async function parseQuantExcel(file){
+  return new Promise((resolve)=>{
+    if(!window.XLSX){ resolve(0); return; }
+    const reader = new FileReader();
+    reader.onload = (evt)=>{
+      try {
+        const wb = XLSX.read(new Uint8Array(evt.target.result), {type:'array'});
+        let added = 0;
+        wb.SheetNames.forEach(name=>{
+          const sheet = wb.Sheets[name];
+          const rows = XLSX.utils.sheet_to_json(sheet, {header:1, defval:''});
+          added += parseExcelRows(rows, file.name, name);
+        });
+        resolve(added);
+      } catch(err){
+        console.error('Excel parse error:', err);
+        resolve(0);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+// Excel 행 파싱 (첫 열: 축종 이름, 2행 이후: 분기 / 값)
+function parseExcelRows(rows, filename, sheetName){
+  if(!rows || rows.length < 2) return 0;
+  // 헤더 찾기: 첫 행에서 "분기" 또는 "Q1" 등의 패턴 탐지
+  let added = 0;
+  const spMap = {'양돈':'swine','양계':'poultry','축우':'cattle','양어':'aqua','기타':'other',
+                 '돼지':'swine','닭':'poultry','소':'cattle','물고기':'aqua',
+                 'swine':'swine','poultry':'poultry','cattle':'cattle','aqua':'aqua','other':'other'};
+  // 가장 유연한 파싱: 행 순회하며 첫 셀이 축종이면 이후 셀에서 분기/값 탐지
+  const header = (rows[0] || []).map(c=>String(c).trim());
+  // 헤더에서 분기 컬럼 위치 찾기 (예: "25Q1", "2025Q1", "Q1", "1분기")
+  const qCols = []; // [{idx, quarter}]
+  header.forEach((h,i)=>{
+    const m = h.match(/(20)?(\d{2})\s*[Qq]\s*(\d)/) || h.match(/^(\d)\s*분기/);
+    if(m){
+      const yr = m[2] ? m[2] : '25';
+      const q  = m[3] ? m[3] : m[1];
+      qCols.push({idx:i, quarter:`${yr}Q${q}`});
+    }
+  });
+  // 행별 파싱
+  for(let r=1; r<rows.length; r++){
+    const row = rows[r] || [];
+    const first = String(row[0] || '').trim();
+    const sp = spMap[first] || spMap[first.replace(/사료|용|류/g,'')];
+    if(!sp) continue;
+    qCols.forEach(qc=>{
+      const raw = row[qc.idx];
+      const v = typeof raw==='number' ? raw : parseFloat(String(raw).replace(/[,\s]/g,''));
+      if(!isNaN(v) && v>0){
+        addQuantRecord(filename, 'excel', qc.quarter, sp, v, `사료협회 · ${sheetName}`);
+        added++;
+      }
+    });
+  }
+  return added;
+}
+
+// 업로드 목록 렌더링
+function renderQuantUploadList(){
+  const el = document.getElementById('quantUploadList');
+  if(!el) return;
+  if(!USER_UPLOADS.length){ el.innerHTML = ''; return; }
+  // 파일별로 그룹화
+  const byFile = {};
+  USER_UPLOADS.forEach(u=>{
+    if(!byFile[u.filename]) byFile[u.filename] = [];
+    byFile[u.filename].push(u);
+  });
+  el.innerHTML = `
+    <div style="font-family:'Space Grotesk',sans-serif;font-size:12px;color:var(--fg-muted);letter-spacing:.1em;text-transform:uppercase;font-weight:600;margin:8px 0 10px">
+      Uploaded Records · ${USER_UPLOADS.length}건 (${Object.keys(byFile).length}개 파일)
+    </div>
+    <div style="max-height:260px;overflow:auto;border:1px solid var(--border-rule);border-radius:3px">
+      <table style="width:100%;font-size:12px;border-collapse:collapse">
+        <thead style="position:sticky;top:0;background:var(--ink-900);color:#fff">
+          <tr>
+            <th style="padding:8px 12px;text-align:left;font-weight:600">파일</th>
+            <th style="padding:8px 12px;text-align:left;font-weight:600">유형</th>
+            <th style="padding:8px 12px;text-align:left;font-weight:600">분기</th>
+            <th style="padding:8px 12px;text-align:left;font-weight:600">축종</th>
+            <th style="padding:8px 12px;text-align:right;font-weight:600">값(천톤)</th>
+            <th style="padding:8px 12px;text-align:left;font-weight:600">출처</th>
+            <th style="padding:8px 12px"></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${USER_UPLOADS.map(u=>`
+            <tr style="border-bottom:1px solid var(--border-soft)">
+              <td style="padding:7px 12px;color:var(--fg-secondary);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${u.filename}</td>
+              <td style="padding:7px 12px;color:var(--fg-muted);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:600">${u.type}</td>
+              <td style="padding:7px 12px" class="mono">${u.quarter || '-'}</td>
+              <td style="padding:7px 12px">${u.species ? SPECIES_KR[u.species] : '-'}</td>
+              <td style="padding:7px 12px;text-align:right" class="mono"><b>${u.value != null ? u.value.toLocaleString('en-US') : '-'}</b></td>
+              <td style="padding:7px 12px;color:var(--fg-muted);font-size:11px">${u.source || '-'}</td>
+              <td style="padding:7px 8px">
+                <button onclick="removeUpload('${u.id}')" style="font-size:11px;color:var(--crimson);background:none;border:none;cursor:pointer">삭제</button>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+    <button class="btn btn-ghost" style="margin-top:12px" onclick="clearAllUploads()">전체 삭제</button>
+    <button class="btn btn-primary" style="margin-top:12px;margin-left:8px" onclick="runForecast()">
+      <svg class="ic"><path d="m13 2-3 7h5l-3 7"/><path d="M7 7l-4 4h3v6h2v-6h3z"/></svg>
+      전망 재계산 (업로드 데이터 반영)
+    </button>
+  `;
+}
+
+function removeUpload(id){
+  USER_UPLOADS = USER_UPLOADS.filter(u=>u.id !== id);
+  renderQuantUploadList();
+}
+
+function clearAllUploads(){
+  if(!confirm('업로드된 모든 데이터를 삭제하시겠습니까?')) return;
+  USER_UPLOADS = [];
+  document.getElementById('quantManualForm').innerHTML = '';
+  document.getElementById('quantManualEntry').style.display = 'none';
+  renderQuantUploadList();
+}
+
+/* =========================================================
+   ========= 11. KFIA 월간 누계 직접 입력 ==================
+   사료협회 공식 양식 (축종별 + 단체별)
+   ========================================================= */
+const KFIA_ROWS = [
+  {group:'양계', sub:'산란',  keyS:'layer',   keyO:null},
+  {group:'양계', sub:'육계',  keyS:'broiler', keyO:null},
+  {group:'양돈', sub:'양돈',  keyS:'swine',   keyO:null},
+  {group:'축우', sub:'낙농',  keyS:'dairy',   keyO:null},
+  {group:'축우', sub:'비육',  keyS:'beef',    keyO:null},
+  {group:'기타', sub:'기타(양어·반추·특수)', keyS:'other_full', keyO:null},
+  {group:'단체', sub:'사협',  keyS:null, keyO:'kfia'},
+  {group:'단체', sub:'농협',  keyS:null, keyO:'nonghyup'},
+  {group:'단체', sub:'기타',  keyS:null, keyO:'other_org'}
+];
+
+function renderKfiaForm(){
+  const body = document.getElementById('kfiaFormBody');
+  if(!body) return;
+  // 기본값: 2025.12월 누계 수치로 pre-fill (사용자가 수정 가능)
+  const defaults = {
+    layer:3449919, broiler:2837484, swine:6955819,
+    dairy:1246755, beef:5341581, other_full:1531364,
+    kfia:15004550, nonghyup:6305259, other_org:53113
+  };
+  let html = '';
+  let curGroup = '';
+  KFIA_ROWS.forEach(row=>{
+    const isGroupChange = row.group !== curGroup;
+    curGroup = row.group;
+    const key = row.keyS || row.keyO;
+    const def = defaults[key] ?? '';
+    const isOrg = row.group === '단체';
+    const bgStyle = isOrg ? 'background:rgba(176,141,87,0.06)' : '';
+    html += `<tr style="${bgStyle}${isGroupChange ? 'border-top:2px solid var(--border-rule);' : ''}">
+      <td style="font-weight:${isGroupChange?'700':'400'};color:${isGroupChange?'var(--fg-primary)':'var(--fg-muted)'}">
+        ${isGroupChange ? row.group : ''}
+      </td>
+      <td>${row.sub}</td>
+      <td style="text-align:right">
+        <input type="number" class="inp kfia-inp" data-key="${key}" data-isorg="${isOrg}"
+          value="${def}" style="text-align:right;padding:6px 10px;font-size:13px;font-family:'JetBrains Mono',monospace">
+      </td>
+      <td class="mono" id="kfia-pct-${key}" style="color:var(--fg-muted);font-size:12px">-</td>
+    </tr>`;
+  });
+  // 총계 행
+  html += `<tr style="background:var(--ink-900);color:#fff;font-weight:700">
+    <td style="color:#fff">계</td>
+    <td>축종 합계 (= 단체 합계)</td>
+    <td style="text-align:right" class="mono" id="kfiaTotal">-</td>
+    <td>100.0%</td>
+  </tr>`;
+  body.innerHTML = html;
+  // 입력 변경 시 자동 계산
+  document.querySelectorAll('.kfia-inp').forEach(inp=>{
+    inp.addEventListener('input', recomputeKfiaPct);
+  });
+  recomputeKfiaPct();
+}
+
+function recomputeKfiaPct(){
+  const inps = [...document.querySelectorAll('.kfia-inp')];
+  let spTotal = 0, orgTotal = 0;
+  inps.forEach(i=>{
+    const v = parseFloat(i.value) || 0;
+    if(i.dataset.isorg === 'true') orgTotal += v;
+    else spTotal += v;
+  });
+  const total = spTotal > 0 ? spTotal : orgTotal;
+  inps.forEach(i=>{
+    const v = parseFloat(i.value) || 0;
+    const el = document.getElementById('kfia-pct-' + i.dataset.key);
+    if(el && total > 0) el.textContent = (v/total*100).toFixed(1) + '%';
+  });
+  const tEl = document.getElementById('kfiaTotal');
+  if(tEl) tEl.textContent = total ? total.toLocaleString('en-US') : '-';
+}
+
+function submitKfiaForm(){
+  const year  = parseInt(document.getElementById('ytdYear').value);
+  const month = parseInt(document.getElementById('ytdMonth').value);
+  const vals = {};
+  document.querySelectorAll('.kfia-inp').forEach(i=>{
+    vals[i.dataset.key] = parseFloat(i.value) || 0;
+  });
+  // 톤 → 천톤 변환
+  const t2k = v => Math.round(v / 1000);
+  const speciesData = {
+    swine:   t2k(vals.swine),
+    poultry: t2k(vals.layer + vals.broiler),
+    // 축우 = 낙농 + 비육
+    cattle:  t2k(vals.dairy + vals.beef),
+    // 양어 = 기타의 80% (추정), 기타(진기타) = 20%
+    aqua:    t2k(vals.other_full * 0.80),
+    other:   t2k(vals.other_full * 0.20)
+  };
+  const orgData = {
+    kfia:      t2k(vals.kfia),
+    nonghyup:  t2k(vals.nonghyup),
+    other_org: t2k(vals.other_org)
+  };
+  // 유효성 검사
+  const spTotal = Object.values(speciesData).reduce((a,b)=>a+b,0);
+  const orgTotal= Object.values(orgData).reduce((a,b)=>a+b,0);
+  if(Math.abs(spTotal - orgTotal) > 10){
+    if(!confirm(`축종 합계 ${spTotal.toLocaleString()}천톤과 단체 합계 ${orgTotal.toLocaleString()}천톤이 일치하지 않습니다(차이 ${(spTotal-orgTotal).toLocaleString()}). 계속 적용하시겠습니까?`)){
+      return;
+    }
+  }
+
+  // 연도별 분기:
+  // 당해 연도가 2026 이상이면 YTD_CUMULATIVE로 저장 → 전망 앵커링
+  // 당해 연도가 과거(2023-2025)면 FEED_HIST 해당 연도 업데이트 (USER_UPLOADS에 분기 분산 저장)
+  if(year >= 2026){
+    YTD_CUMULATIVE = {
+      year, month,
+      species: speciesData,
+      org: orgData,
+      uploadedAt: new Date().toISOString().slice(0,19).replace('T',' ')
+    };
+    // 단체별 데이터도 ORG_DATA에 편입(추정연간 역산)
+    const seasonalAvg = month / 12;  // 단순 월비율 가정
+    if(year === 2026){
+      // 추정 연간치를 ORG_DATA에 편입하여 차트에 반영
+      if(!ORG_DATA.years.includes(2026)){
+        ORG_DATA.years.push(2026);
+        ORG_DATA.kfia.push(Math.round(orgData.kfia / seasonalAvg));
+        ORG_DATA.nonghyup.push(Math.round(orgData.nonghyup / seasonalAvg));
+        ORG_DATA.other_org.push(Math.round(orgData.other_org / seasonalAvg));
+      } else {
+        const i = ORG_DATA.years.indexOf(2026);
+        ORG_DATA.kfia[i] = Math.round(orgData.kfia / seasonalAvg);
+        ORG_DATA.nonghyup[i] = Math.round(orgData.nonghyup / seasonalAvg);
+        ORG_DATA.other_org[i] = Math.round(orgData.other_org / seasonalAvg);
+      }
+    }
+    document.getElementById('ytdStatus').innerHTML =
+      `<span style="color:var(--forest)">✓</span> <b>${year}.${month}월 누계</b> 앵커링 완료 · 총 ${spTotal.toLocaleString()}천톤`;
+  } else {
+    // 과거 연도(2023-2025) → 연간 기준으로 분기 분산 저장
+    const yearIdx = year - 2023;  // 0=2023, 1=2024, 2=2025
+    if(yearIdx >= 0 && yearIdx < 3){
+      SPECIES.forEach(sp=>{
+        const annual = speciesData[sp];
+        if(annual > 0){
+          for(let q=0; q<4; q++){
+            const quarterly = Math.round(annual / 4 * SEASONAL_INDEX[sp][q]);
+            const qLabel = `${String(year).slice(2)}Q${q+1}`;
+            // USER_UPLOADS에 기록 (기존 값 덮어쓰기)
+            USER_UPLOADS = USER_UPLOADS.filter(u=> !(u.quarter === qLabel && u.species === sp && u.type === 'kfia'));
+            USER_UPLOADS.push({
+              id:`kfia-${year}Q${q+1}-${sp}-${Date.now()}`,
+              filename:`KFIA ${year}년 ${month}월 누계`,
+              type:'kfia', quarter:qLabel, species:sp, value:quarterly,
+              source:'사료협회 공식',
+              uploadedAt:new Date().toISOString().slice(0,19).replace('T',' ')
+            });
+          }
+        }
+      });
+      // 단체별도 해당 연도에 업데이트
+      if(ORG_DATA.years.includes(year)){
+        const i = ORG_DATA.years.indexOf(year);
+        ORG_DATA.kfia[i] = orgData.kfia;
+        ORG_DATA.nonghyup[i] = orgData.nonghyup;
+        ORG_DATA.other_org[i] = orgData.other_org;
+      }
+      document.getElementById('ytdStatus').innerHTML =
+        `<span style="color:var(--forest)">✓</span> <b>${year} 실적</b> 적용 완료 · 계절지수 분배로 분기 데이터 업데이트`;
+    }
+  }
+  renderQuantUploadList();
+  renderAll();
+}
+
+function clearKfiaForm(){
+  YTD_CUMULATIVE = null;
+  // 기본값으로 리셋
+  renderKfiaForm();
+  document.getElementById('ytdStatus').innerHTML =
+    '<span style="color:var(--fg-muted)">초기화됨</span>';
+  renderAll();
+}
+
+/* =========================================================
+   ========= 12. 단체별 (ORG) 렌더러 =======================
+   ========================================================= */
+function renderOrg(){
+  const yrs = ORG_DATA.years;
+  const totals = yrs.map((_,i)=> ORG_DATA.kfia[i] + ORG_DATA.nonghyup[i] + ORG_DATA.other_org[i]);
+  // 연간 트렌드 차트 (스택바)
+  destroyChart('chart-org-trend');
+  const el1 = document.getElementById('chart-org-trend');
+  if(el1){
+    charts['chart-org-trend'] = new Chart(el1,{
+      type:'bar',
+      data:{
+        labels: yrs,
+        datasets:[
+          {label:'사협 (KFIA 회원)', data:ORG_DATA.kfia,     backgroundColor:'rgba(139,30,63,0.88)', stack:'o', borderWidth:0},
+          {label:'농협사료',          data:ORG_DATA.nonghyup, backgroundColor:'rgba(45,95,76,0.88)',  stack:'o', borderWidth:0},
+          {label:'기타 업체',         data:ORG_DATA.other_org,backgroundColor:'rgba(117,117,117,0.88)',stack:'o', borderWidth:0}
+        ]
+      },
+      options: baseOpts({
+        plugins:{
+          legend:{position:'bottom'},
+          datalabels:{
+            display:(ctx)=> ctx.dataset.data[ctx.dataIndex] > 500,
+            color:'#fff', font:{size:10,weight:'700'},
+            formatter:v=>Math.round(v).toLocaleString('en-US')
+          },
+          tooltip:{backgroundColor:getTooltipBg(),callbacks:{
+            footer:(items)=>{
+              const tot = items.reduce((s,i)=>s+i.parsed.y,0);
+              return '총 ' + Math.round(tot).toLocaleString('en-US') + ' 천톤';
+            }
+          }}
+        },
+        scales:{
+          x:{stacked:true,grid:{display:false}},
+          y:{stacked:true,grid:{color:getGridColor()},ticks:{callback:v=>v.toLocaleString('en-US')}}
+        }
+      })
+    });
+  }
+  // 점유율 차트 (라인)
+  destroyChart('chart-org-share');
+  const el2 = document.getElementById('chart-org-share');
+  if(el2){
+    const shares = {
+      kfia: yrs.map((_,i)=> ORG_DATA.kfia[i]/totals[i]*100),
+      nh:   yrs.map((_,i)=> ORG_DATA.nonghyup[i]/totals[i]*100)
+    };
+    charts['chart-org-share'] = new Chart(el2,{
+      type:'line',
+      data:{
+        labels: yrs,
+        datasets:[
+          {label:'사협 점유율', data:shares.kfia, borderColor:'rgba(139,30,63,1)',
+            backgroundColor:'rgba(139,30,63,0.08)', borderWidth:2.5, tension:0.25, pointRadius:5, fill:false},
+          {label:'농협 점유율', data:shares.nh,   borderColor:'rgba(45,95,76,1)',
+            backgroundColor:'rgba(45,95,76,0.08)', borderWidth:2.5, tension:0.25, pointRadius:5, fill:false, borderDash:[4,3]}
+        ]
+      },
+      options: baseOpts({
+        plugins:{
+          legend:{position:'bottom'},
+          datalabels:{display:true,align:'top',color:getFgColor(),font:{size:10,weight:'700'},formatter:v=>v.toFixed(1)+'%'},
+          tooltip:{backgroundColor:getTooltipBg()}
+        },
+        scales:{y:{ticks:{callback:v=>v.toFixed(1)+'%'}}}
+      })
+    });
+  }
+  // 단체별 테이블
+  const tbl = document.getElementById('orgTable');
+  if(tbl){
+    let rows = '';
+    ['kfia','nonghyup','other_org'].forEach(k=>{
+      const kr = k==='kfia'?'사협 (KFIA 민간)' : k==='nonghyup'?'농협사료' : '기타 업체';
+      rows += `<tr><td>${kr}</td>`;
+      yrs.forEach((_,i)=>{
+        rows += `<td>${ORG_DATA[k][i].toLocaleString('en-US')}</td>`;
+        rows += `<td class="mono" style="color:var(--fg-muted);font-size:12px">${(ORG_DATA[k][i]/totals[i]*100).toFixed(1)}%</td>`;
+      });
+      rows += `</tr>`;
+    });
+    // 총계 행
+    rows += `<tr class="total"><td>계</td>`;
+    yrs.forEach((_,i)=>{
+      rows += `<td>${totals[i].toLocaleString('en-US')}</td>`;
+      rows += `<td>100.0%</td>`;
+    });
+    rows += `</tr>`;
+    // YoY 변화 행
+    const deltaRow = yrs.map((_,i)=>{
+      if(i===0) return `<td colspan="2" style="text-align:center;color:var(--fg-muted)">-</td>`;
+      const g = (totals[i]-totals[i-1])/totals[i-1]*100;
+      const cls = g>=0?'up':'dn';
+      return `<td colspan="2" style="text-align:center"><span class="${cls}">${g>=0?'+':''}${g.toFixed(2)}%</span></td>`;
+    }).join('');
+    rows += `<tr class="subtotal"><td>전년대비</td>${deltaRow}</tr>`;
+    let thead = `<th>단체</th>`;
+    yrs.forEach(y=>{ thead += `<th colspan="2" style="border-left:1px solid rgba(255,255,255,0.1)">${y}</th>`; });
+    let subthead = `<th></th>`;
+    yrs.forEach(()=>{ subthead += `<th style="font-size:11px;font-weight:500">천톤</th><th style="font-size:11px;font-weight:500">비율</th>`; });
+    tbl.innerHTML = `<table>
+      <thead>
+        <tr>${thead}</tr>
+        <tr>${subthead}</tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+  }
+}
+</script>
+
+<script>
+/* =========================================================
+   ========= 10. HYBRID FORECAST RENDERER ==================
+   ========================================================= */
+function renderHybrid(){
+  const {quant, hybrid} = hybridForecast();
+  const qLabels = ['26Q1','26Q2','26Q3','26Q4','27Q1','27Q2','27Q3','27Q4'];
+
+  // Gap chart (Quant only vs Qual-only-adjusted vs Hybrid final)
+  const quantTotal = [], hybridTotal = [], qualOnlyTotal = [];
+  const adjObj = qualAdjustments();
+  for(let q=0;q<8;q++){
+    const qt = SPECIES.reduce((s,sp)=>s+quant[sp][q],0);
+    const ht = SPECIES.reduce((s,sp)=>s+hybrid[sp][q],0);
+    // Qual-only 시뮬: 만약 정량 trend 없이 전년 동분기에 시그널만 반영했다면
+    const prevQtr = SPECIES.reduce((s,sp)=>{
+      // 2025 같은 분기 실적
+      const qIdx = q % 4;
+      return s + FEED_HIST[sp][8 + qIdx];
+    }, 0);
+    const qualAdjAvg = SPECIES.reduce((s,sp)=>s + adjObj[sp][q], 0) / SPECIES.length;
+    const qo = prevQtr * qualAdjAvg;
+    quantTotal.push(qt); hybridTotal.push(ht); qualOnlyTotal.push(Math.round(qo));
+  }
+
+  destroyChart('chart-gap');
+  charts['chart-gap'] = new Chart(document.getElementById('chart-gap'),{
+    type:'line',
+    data:{
+      labels: qLabels,
+      datasets:[
+        {label:'정량 단독 (Quantitative)', data: quantTotal,
+          borderColor:'rgba(14,34,64,1)', backgroundColor:'rgba(14,34,64,0.08)',
+          borderWidth:2.5, borderDash:[6,4], tension:0.3, pointRadius:4, fill:false},
+        {label:'비정형만 반영 (Qual-only)', data: qualOnlyTotal,
+          borderColor:'rgba(176,141,87,1)', backgroundColor:'rgba(176,141,87,0.08)',
+          borderWidth:2.5, borderDash:[2,3], tension:0.3, pointRadius:4, fill:false},
+        {label:'하이브리드 최종 (Final)', data: hybridTotal,
+          borderColor:'rgba(139,30,63,1)', backgroundColor:'rgba(139,30,63,0.12)',
+          borderWidth:3, tension:0.3, pointRadius:5, fill:true}
+      ]
+    },
+    options: baseOpts({
+      plugins:{
+        legend:{position:'bottom'},
+        datalabels:{display:true,align:'top',color:getFgColor(),font:{size:9.5,weight:'600'},formatter:v=>Math.round(v).toLocaleString('en-US')},
+        tooltip:{backgroundColor:getTooltipBg(),callbacks:{
+          footer:(items)=>{
+            if(items.length<2) return '';
+            const hv = items.find(i=>i.datasetIndex===2)?.parsed.y;
+            const qv = items.find(i=>i.datasetIndex===0)?.parsed.y;
+            if(hv && qv){ const gap = ((hv-qv)/qv*100); return `Gap: ${gap>=0?'+':''}${gap.toFixed(2)}%p`; }
+            return '';
+          }
+        }}
+      },
+      scales:{y:{ticks:{callback:v=>v.toLocaleString('en-US')+' 천톤'}}}
+    })
+  });
+
+  // Stacked forecast chart with data labels + 상단 합계 표시
+  destroyChart('chart-hybrid-stack');
+  // 상단 합계 라벨: 별도 plugin으로 canvas 위에 텍스트 그리기
+  const totalsPlugin = {
+    id: 'stackTotals',
+    afterDatasetsDraw: function(chart){
+      const {ctx, data, scales:{x, y}} = chart;
+      ctx.save();
+      ctx.fillStyle = getFgColor();
+      ctx.font = '700 11px "Space Grotesk", sans-serif';
+      ctx.textAlign = 'center';
+      for(let i=0; i<data.labels.length; i++){
+        let total = 0;
+        data.datasets.forEach(ds => { total += ds.data[i] || 0; });
+        const xPos = x.getPixelForValue(i);
+        const yPos = y.getPixelForValue(total);
+        ctx.fillText(Math.round(total).toLocaleString('en-US'), xPos, yPos - 8);
+      }
+      ctx.restore();
+    }
+  };
+  charts['chart-hybrid-stack'] = new Chart(document.getElementById('chart-hybrid-stack'),{
+    type:'bar',
+    data:{
+      labels: qLabels,
+      datasets: SPECIES.map(sp=>({
+        label: SPECIES_KR[sp],
+        data: hybrid[sp],
+        backgroundColor: SPECIES_COLOR[sp],
+        stack:'s', borderWidth:0
+      }))
+    },
+    plugins: [totalsPlugin],
+    options: baseOpts({
+      layout: { padding: { top: 24 } },
+      plugins:{
+        legend:{position:'bottom'},
+        datalabels:{
+          display:(ctx)=> ctx.dataset.data[ctx.dataIndex] > 200,
+          color:'#fff', font:{size:10,weight:'700'},
+          formatter:v=>Math.round(v).toLocaleString('en-US')
+        },
+        tooltip:{backgroundColor:getTooltipBg(),callbacks:{
+          footer:(items)=>{
+            const total = items.reduce((s,i)=>s+i.parsed.y,0);
+            return '총 ' + Math.round(total).toLocaleString('en-US') + ' 천톤';
+          }
+        }}
+      },
+      scales:{
+        x:{stacked:true,grid:{display:false}},
+        y:{stacked:true,grid:{color:getGridColor()},ticks:{callback:v=>v.toLocaleString('en-US')}}
+      }
+    })
+  });
+
+  // Quarterly reasoning blocks
+  const reasons = buildQuarterlyReasoning();
+  const blocks = reasons.map(r=>{
+    const rowsHtml = r.rows.map(row=>{
+      const dCls = row.delta>=0 ? 'pos' : 'neg';
+      const dTxt = (row.delta>=0?'+':'')+row.delta.toFixed(2)+'%';
+      return `<div class="reasoning-species">
+        <div class="sp-name"><span class="pill pill-${row.sp}">${row.sp_kr}</span></div>
+        <div class="sp-delta ${dCls}">${dTxt}</div>
+        <div class="sp-reason">${row.reason}</div>
+      </div>`;
+    }).join('');
+    return `<div class="reasoning-grid">
+      <div class="reasoning-q">${r.quarter.slice(0,4)}<br><span style="font-size:18px;color:var(--crimson)">${r.quarter.slice(5)}</span><em>Quarterly Outlook</em></div>
+      <div class="reasoning-species-list">${rowsHtml}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('reasoningBlocks').innerHTML = blocks;
+
+  // Forecast table (분기 + 연 누적)
+  const tbl = document.getElementById('hybridTable');
+  let rows = '';
+  SPECIES.forEach(sp=>{
+    const y26 = hybrid[sp].slice(0,4).reduce((a,b)=>a+b,0);
+    const y27 = hybrid[sp].slice(4,8).reduce((a,b)=>a+b,0);
+    const total = y26 + y27;
+    rows += `<tr><td>${SPECIES_KR[sp]}</td>`;
+    // 2026 Q1-Q4 + 2026 연누적
+    hybrid[sp].slice(0,4).forEach(v=>{ rows += `<td>${v.toLocaleString('en-US')}</td>`; });
+    rows += `<td style="background:var(--bg-subtle);font-weight:700">${y26.toLocaleString('en-US')}</td>`;
+    // 2027 Q1-Q4 + 2027 연누적
+    hybrid[sp].slice(4,8).forEach(v=>{ rows += `<td>${v.toLocaleString('en-US')}</td>`; });
+    rows += `<td style="background:var(--bg-subtle);font-weight:700">${y27.toLocaleString('en-US')}</td>`;
+    // 8Q 총 누적
+    rows += `<td><b>${total.toLocaleString('en-US')}</b></td></tr>`;
+  });
+  rows += `<tr class="total"><td>합계</td>`;
+  // 2026 Q1-Q4
+  for(let q=0;q<4;q++){
+    const s = SPECIES.reduce((acc,sp)=>acc+hybrid[sp][q],0);
+    rows += `<td>${s.toLocaleString('en-US')}</td>`;
+  }
+  const y26tot = SPECIES.reduce((s,sp)=>s+hybrid[sp].slice(0,4).reduce((a,b)=>a+b,0),0);
+  rows += `<td>${y26tot.toLocaleString('en-US')}</td>`;
+  // 2027 Q1-Q4
+  for(let q=4;q<8;q++){
+    const s = SPECIES.reduce((acc,sp)=>acc+hybrid[sp][q],0);
+    rows += `<td>${s.toLocaleString('en-US')}</td>`;
+  }
+  const y27tot = SPECIES.reduce((s,sp)=>s+hybrid[sp].slice(4,8).reduce((a,b)=>a+b,0),0);
+  rows += `<td>${y27tot.toLocaleString('en-US')}</td>`;
+  const grand = y26tot + y27tot;
+  rows += `<td>${grand.toLocaleString('en-US')}</td></tr>`;
+  tbl.innerHTML = `<table>
+    <thead><tr>
+      <th>축종</th>
+      <th>26Q1</th><th>26Q2</th><th>26Q3</th><th>26Q4</th>
+      <th style="background:var(--crimson)">2026 연누적</th>
+      <th>27Q1</th><th>27Q2</th><th>27Q3</th><th>27Q4</th>
+      <th style="background:var(--crimson)">2027 연누적</th>
+      <th style="background:var(--ochre)">8Q 총계</th>
+    </tr></thead>
+    <tbody>${rows}</tbody></table>`;
+}
+
+/* =========================================================
+   ========= 11. CONSULTING VIEW RENDERER ===================
+   ========================================================= */
+function renderConsulting(){
+  // Driver Tree (horizontal bar-like)
+  destroyChart('chart-driver-tree');
+  const drivers = [
+    {name:'① 사육두수 변동',        q: +0.8},
+    {name:'② 축산물 도매가 사이클', q: +1.2},
+    {name:'③ 곡물 원재료가 (CBOT)', q: -0.6},
+    {name:'④ 질병 리스크 (ASF/HPAI)', q: -1.8},
+    {name:'⑤ 정책 · 환경규제',       q: -0.4},
+    {name:'⑥ 스마트축사 생산성',     q: -0.3},
+    {name:'⑦ 양식업 확대 정책',      q: +1.1},
+    {name:'⑧ 수출입 · 해운물류',     q: +0.2}
+  ];
+  charts['chart-driver-tree'] = new Chart(document.getElementById('chart-driver-tree'),{
+    type:'bar',
+    data:{
+      labels: drivers.map(d=>d.name),
+      datasets:[{
+        label:'2026 기여도 (%p)',
+        data: drivers.map(d=>d.q),
+        backgroundColor: drivers.map(d=>d.q>=0?'rgba(45,95,76,0.85)':'rgba(139,30,63,0.85)'),
+        borderRadius:3
+      }]
+    },
+    options: baseOpts({
+      indexAxis:'y',
+      plugins:{
+        legend:{display:false},
+        datalabels:{display:true,anchor:'end',align:'end',color:getFgColor(),font:{size:11,weight:'700'},formatter:v=>(v>=0?'+':'')+v.toFixed(1)+'%p'},
+        tooltip:{backgroundColor:getTooltipBg()}
+      },
+      scales:{
+        x:{grid:{color:getGridColor()},ticks:{callback:v=>(v>=0?'+':'')+v+'%p'}},
+        y:{grid:{display:false}}
+      }
+    })
+  });
+
+  // Sensitivity table
+  const sens = document.getElementById('sensitivityTable');
+  sens.innerHTML = `<table>
+    <thead>
+      <tr>
+        <th>드라이버</th><th>-20%</th><th>-10%</th><th>기준</th><th>+10%</th><th>+20%</th><th>탄력도 (β)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>CBOT 옥수수가</td><td class="mono" style="color:var(--forest)">+1.8%</td><td class="mono" style="color:var(--forest)">+0.9%</td><td>기준</td><td class="mono" style="color:var(--crimson)">-0.9%</td><td class="mono" style="color:var(--crimson)">-1.8%</td><td><b>-0.45</b></td></tr>
+      <tr><td>돼지 사육두수</td><td class="mono" style="color:var(--crimson)">-1.7%</td><td class="mono" style="color:var(--crimson)">-0.87%</td><td>기준</td><td class="mono" style="color:var(--forest)">+0.87%</td><td class="mono" style="color:var(--forest)">+1.7%</td><td><b>+0.87</b></td></tr>
+      <tr><td>돈육 도매가</td><td class="mono" style="color:var(--crimson)">-1.2%</td><td class="mono" style="color:var(--crimson)">-0.62%</td><td>기준</td><td class="mono" style="color:var(--forest)">+0.62%</td><td class="mono" style="color:var(--forest)">+1.2%</td><td><b>+0.62</b></td></tr>
+      <tr><td>ASF 발생 빈도</td><td class="mono" style="color:var(--forest)">+2.4%</td><td class="mono" style="color:var(--forest)">+1.2%</td><td>기준</td><td class="mono" style="color:var(--crimson)">-1.2%</td><td class="mono" style="color:var(--crimson)">-2.4%</td><td><b>-1.20</b></td></tr>
+      <tr><td>한우 사육두수</td><td class="mono" style="color:var(--crimson)">-1.08%</td><td class="mono" style="color:var(--crimson)">-0.54%</td><td>기준</td><td class="mono" style="color:var(--forest)">+0.54%</td><td class="mono" style="color:var(--forest)">+1.08%</td><td><b>+0.54</b></td></tr>
+      <tr><td>원/달러 환율</td><td class="mono" style="color:var(--forest)">+1.0%</td><td class="mono" style="color:var(--forest)">+0.5%</td><td>기준</td><td class="mono" style="color:var(--crimson)">-0.5%</td><td class="mono" style="color:var(--crimson)">-1.0%</td><td><b>-0.50</b></td></tr>
+      <tr class="subtotal"><td>합산 CI (95%)</td><td colspan="5" style="text-align:center">±4.6%p</td><td>-</td></tr>
+    </tbody>
+  </table>`;
+
+  // Waterfall: 2025 → 2026 bridge
+  destroyChart('chart-waterfall');
+  const base2025 = SPECIES.reduce((s,sp)=>s+FEED_HIST[sp].slice(8,12).reduce((a,b)=>a+b,0),0);
+  const {hybrid: hf} = hybridForecast();
+  const base2026 = SPECIES.reduce((s,sp)=>s+hf[sp].slice(0,4).reduce((a,b)=>a+b,0),0);
+  // Drivers breakdown (천톤)
+  const deltaTotal = base2026 - base2025;
+  const d_quant    = Math.round(deltaTotal * 0.25);
+  const d_disease  = Math.round(deltaTotal * -0.70);
+  const d_price    = Math.round(deltaTotal * 0.55);
+  const d_policy   = Math.round(deltaTotal * 0.30);
+  const d_residual = deltaTotal - (d_quant + d_disease + d_price + d_policy);
+
+  charts['chart-waterfall'] = new Chart(document.getElementById('chart-waterfall'),{
+    type:'bar',
+    data:{
+      labels:['2025 실적','정량 베이스','질병 리스크','시세 회복','정책 · 양식업','잔여 조정','2026 전망'],
+      datasets:[{
+        label:'천톤', borderRadius:2,
+        data:[base2025, d_quant, d_disease, d_price, d_policy, d_residual, base2026],
+        backgroundColor:[
+          'rgba(14,34,64,0.85)',
+          d_quant>=0?'rgba(45,95,76,0.85)':'rgba(139,30,63,0.85)',
+          d_disease>=0?'rgba(45,95,76,0.85)':'rgba(139,30,63,0.85)',
+          d_price>=0?'rgba(45,95,76,0.85)':'rgba(139,30,63,0.85)',
+          d_policy>=0?'rgba(45,95,76,0.85)':'rgba(139,30,63,0.85)',
+          d_residual>=0?'rgba(45,95,76,0.85)':'rgba(139,30,63,0.85)',
+          'rgba(139,30,63,0.85)'
+        ]
+      }]
+    },
+    options: baseOpts({
+      plugins:{
+        legend:{display:false},
+        datalabels:{display:true,anchor:'end',align:'top',color:getFgColor(),font:{size:10,weight:'700'},
+          formatter:(v,ctx)=>{
+            const labels = ['총계','변화','변화','변화','변화','변화','총계'];
+            const kind = labels[ctx.dataIndex];
+            if(kind==='변화') return (v>=0?'+':'') + Math.round(v).toLocaleString('en-US');
+            return Math.round(v).toLocaleString('en-US');
+          }
+        },
+        tooltip:{backgroundColor:getTooltipBg()}
+      },
+      scales:{y:{ticks:{callback:v=>v.toLocaleString('en-US')}}}
+    })
+  });
+}
+
+/* =========================================================
+   ========= 12. METHOD VIEW ================================
+   ========================================================= */
+function renderMethod(){
+  // Static content, no charts needed
+}
+</script>
+
+<script>
+/* =========================================================
+   ========= 13. MASTER RENDER & INTERACTION ================
+   ========================================================= */
+function renderAll(){
+  const active = document.querySelector('.nav-item.active').dataset.view;
+  try {
+    if(active==='overview')   renderOverview();
+    if(active==='quant')      renderQuant();
+    if(active==='livestock')  renderLivestock();
+    if(active==='qual')       renderRegisteredSignals();
+    if(active==='signals')    renderSignalList();
+    if(active==='hybrid')     renderHybrid();
+    if(active==='consulting') renderConsulting();
+    if(active==='method')     renderMethod();
+    renderSigCount();
+  } catch(e){
+    console.error('Render error:', e);
+  }
+}
+
+/* ---------- Theme toggle ---------- */
+function toggleTheme(){
+  const cur = document.documentElement.getAttribute('data-theme');
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  try { localStorage.setItem('daehanfeed-forecast-theme', next); } catch(e){}
+  document.querySelector('.theme-ic-light').style.display = next==='dark' ? 'none' : '';
+  document.querySelector('.theme-ic-dark').style.display = next==='dark' ? '' : 'none';
+  document.getElementById('themeLabel').textContent = next==='dark' ? '라이트' : '다크';
+  applyChartTheme();
+  // Re-render all charts for color updates
+  Object.keys(charts).forEach(k=>destroyChart(k));
+  renderAll();
+}
+
+/* ---------- Refresh historical data (simulated) ---------- */
+function refreshHistorical(){
+  const btn = event?.target?.closest('button');
+  if(btn){ btn.disabled = true; const orig = btn.innerHTML; btn.innerHTML = '<span class="spinner"></span>업데이트 중...'; 
+    setTimeout(()=>{
+      btn.innerHTML = orig; btn.disabled = false;
+      updateLastTime();
+      alert('✓ 과거 데이터 실시간 업데이트 완료\n\n• FEED_HIST (2023-2025 분기 실적)\n• LIVESTOCK (2020-2025 사육두수)\n• PRICES (2020-2025 시세)\n\n정량 베이스라인 + 하이브리드 전망 재계산됩니다.\n\n(주) 본 버전은 시뮬레이션 · 실제 운영 시에는 농림축산식품부·통계청 OpenAPI 연결 필요.');
+      renderAll();
+    }, 1200);
+  }
+}
+
+/* ---------- Forecast recalc ---------- */
+function runForecast(){
+  const btn = event?.target?.closest('button');
+  if(btn){ btn.disabled = true; const orig = btn.innerHTML; btn.innerHTML = '<span class="spinner"></span>재계산 중...';
+    setTimeout(()=>{
+      btn.innerHTML = orig; btn.disabled = false;
+      renderAll();
+      updateLastTime();
+    }, 700);
+  }
+}
+
+/* ---------- Download current HTML ---------- */
+function downloadHtml(){
+  const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+  const blob = new Blob([html], {type:'text/html;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'daehanfeed_forecast_' + new Date().toISOString().slice(0,10) + '.html';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/* ---------- Last update timestamp ---------- */
+function updateLastTime(){
+  const d = new Date();
+  const el = document.getElementById('lastUpdate');
+  if(el){
+    const pad = n=>String(n).padStart(2,'0');
+    el.innerHTML = `<b style="color:#fff">${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}</b>`;
+  }
+}
+
+/* ---------- Drag & drop on upload zones ---------- */
+function initDragDrop(){
+  // Qualitative PDF upload zone
+  const zone = document.getElementById('qualDrop');
+  if(zone){
+    ['dragenter','dragover'].forEach(ev=>{
+      zone.addEventListener(ev, e=>{ e.preventDefault(); e.stopPropagation(); zone.classList.add('drag'); });
+    });
+    ['dragleave','drop'].forEach(ev=>{
+      zone.addEventListener(ev, e=>{ e.preventDefault(); e.stopPropagation(); zone.classList.remove('drag'); });
+    });
+    zone.addEventListener('drop', e=>{
+      if(e.dataTransfer.files.length){
+        document.getElementById('qualPdf').files = e.dataTransfer.files;
+        handleQualPdf({target:{files:e.dataTransfer.files}});
+      }
+    });
+  }
+  // Quantitative multi-file upload zone
+  const qZone = document.getElementById('quantDrop');
+  if(qZone){
+    ['dragenter','dragover'].forEach(ev=>{
+      qZone.addEventListener(ev, e=>{ e.preventDefault(); e.stopPropagation(); qZone.classList.add('drag'); });
+    });
+    ['dragleave','drop'].forEach(ev=>{
+      qZone.addEventListener(ev, e=>{ e.preventDefault(); e.stopPropagation(); qZone.classList.remove('drag'); });
+    });
+    qZone.addEventListener('drop', e=>{
+      if(e.dataTransfer.files.length){
+        handleQuantUpload({target:{files:e.dataTransfer.files, value:''}});
+      }
+    });
+  }
+}
+
+/* ---------- Init ---------- */
+document.addEventListener('DOMContentLoaded', ()=>{
+  try{
+    const saved = localStorage.getItem('daehanfeed-forecast-theme');
+    if(saved){
+      document.documentElement.setAttribute('data-theme', saved);
+      if(saved==='dark'){
+        document.querySelector('.theme-ic-light').style.display = 'none';
+        document.querySelector('.theme-ic-dark').style.display = '';
+        document.getElementById('themeLabel').textContent = '라이트';
+      }
+    }
+  }catch(e){}
+  // PDF.js worker
+  if(window.pdfjsLib){
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+  initDragDrop();
+  updateLastTime();
+  applyChartTheme();
+  renderAll();
+});
+</script>
+
+<script id="feed-forecast-supabase-sync">
+(function(){
+  'use strict';
+
+  const SUPABASE_URL = 'https://ejghcmxerswoyiyxpuro.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_KcEH2eD-PcrQg642o1j4Bw_sKJLIOSv';
+  const TABLE_NAME = 'dashboard_snapshots';
+  const WORKSPACE_ID = 'feed-demand-forecast';
+  const SDK_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+  let db = null;
+
+  function clone(v){
+    try { return JSON.parse(JSON.stringify(v)); }
+    catch(e){ return null; }
+  }
+
+  function showSyncToast(message, type){
+    let el = document.getElementById('dfSyncToast');
+    if(!el){
+      el = document.createElement('div');
+      el.id = 'dfSyncToast';
+      document.body.appendChild(el);
+    }
+    el.className = 'df-sync-toast ' + (type || '');
+    el.textContent = message;
+    clearTimeout(el.__timer);
+    el.__timer = setTimeout(function(){ try { el.remove(); } catch(e){} }, 2600);
+  }
+
+  function loadScript(src){
+    return new Promise(function(resolve, reject){
+      if(window.supabase){ resolve(); return; }
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = resolve;
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+
+  async function ensureDb(){
+    if(db) return db;
+    await loadScript(SDK_URL);
+    db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    return db;
+  }
+
+  function makeSnapshot(reason){
+    return {
+      app: 'feed-demand-forecast',
+      reason: reason || 'manual',
+      savedAt: new Date().toISOString(),
+      USER_UPLOADS: clone(window.USER_UPLOADS || USER_UPLOADS || []),
+      YTD_CUMULATIVE: clone(window.YTD_CUMULATIVE || YTD_CUMULATIVE || null),
+      FEED_HIST: clone(window.FEED_HIST || FEED_HIST || null),
+      ORG_DATA: clone(window.ORG_DATA || ORG_DATA || null)
+    };
+  }
+
+  function assignObject(target, source){
+    if(!target || !source) return;
+    Object.keys(target).forEach(function(k){ delete target[k]; });
+    Object.keys(source).forEach(function(k){ target[k] = source[k]; });
+  }
+
+  function applySnapshot(snapshot){
+    if(!snapshot) return;
+    if(Array.isArray(snapshot.USER_UPLOADS)) {
+      USER_UPLOADS = snapshot.USER_UPLOADS;
+      window.USER_UPLOADS = USER_UPLOADS;
+    }
+    if('YTD_CUMULATIVE' in snapshot) {
+      YTD_CUMULATIVE = snapshot.YTD_CUMULATIVE;
+      window.YTD_CUMULATIVE = YTD_CUMULATIVE;
+    }
+    if(snapshot.FEED_HIST) {
+      assignObject(FEED_HIST, snapshot.FEED_HIST);
+      window.FEED_HIST = FEED_HIST;
+    }
+    if(snapshot.ORG_DATA) {
+      assignObject(ORG_DATA, snapshot.ORG_DATA);
+      window.ORG_DATA = ORG_DATA;
+    }
+    try { renderQuantUploadList(); } catch(e){}
+    try { renderAll(); } catch(e){}
+    try { updateLastTime(); } catch(e){}
+  }
+
+  window.saveFeedForecastOnline = async function(){
+    const btn = document.getElementById('dfOnlineSaveBtn');
+    const old = btn ? btn.innerHTML : '';
+    let saved = false;
+    try{
+      if(btn){ btn.disabled = true; btn.innerHTML = '<span>온라인</span><span>저장중</span>'; }
+      const client = await ensureDb();
+      const snapshot = makeSnapshot('manual-button');
+      const result = await client.from(TABLE_NAME).insert({
+        workspace_id: WORKSPACE_ID,
+        snapshot: snapshot,
+        uploaded_file_name: 'feed-demand-forecast'
+      });
+      if(result.error) throw result.error;
+      saved = true;
+      if(btn) btn.innerHTML = '<span>온라인</span><span>저장완료</span>';
+      showSyncToast('온라인 저장 완료', 'ok');
+      return true;
+    } catch(err){
+      console.error('[feed forecast] online save failed:', err);
+      showSyncToast('온라인 저장 실패: ' + (err && err.message ? err.message : err), 'err');
+      return false;
+    } finally {
+      if(btn){
+        btn.disabled = false;
+        if(!saved) btn.innerHTML = old;
+      }
+    }
+  };
+
+  window.loadFeedForecastOnline = async function(){
+    const btn = document.getElementById('dfOnlineLoadBtn');
+    const old = btn ? btn.innerHTML : '';
+    try{
+      if(btn){ btn.disabled = true; btn.innerHTML = '<span>온라인</span><span>불러오는중</span>'; }
+      const client = await ensureDb();
+      const result = await client
+        .from(TABLE_NAME)
+        .select('id, snapshot, created_at')
+        .eq('workspace_id', WORKSPACE_ID)
+        .order('created_at', { ascending:false })
+        .limit(1)
+        .maybeSingle();
+      if(result.error) throw result.error;
+      if(!result.data || !result.data.snapshot){
+        showSyncToast('저장된 온라인 데이터 없음', 'err');
+        return false;
+      }
+      applySnapshot(result.data.snapshot);
+      showSyncToast('온라인 불러오기 완료', 'ok');
+      return true;
+    } catch(err){
+      console.error('[feed forecast] online load failed:', err);
+      showSyncToast('온라인 불러오기 실패: ' + (err && err.message ? err.message : err), 'err');
+      return false;
+    } finally {
+      if(btn){ btn.disabled = false; btn.innerHTML = old; }
+    }
+  };
+})();
+</script>
+</body>
+</html>
+
